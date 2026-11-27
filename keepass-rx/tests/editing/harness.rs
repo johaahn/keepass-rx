@@ -1,4 +1,5 @@
 use keepass::{Database, DatabaseKey, db::EntryId};
+use keepassrx::crypto::locking::SecretText;
 use keepassrx::rx::{
     NoHooks, RxDatabase, RxEdit, RxEntryEdit, RxFieldEdit, RxSourceFile, SaveError, SaveHooks,
     SaveOutcome, SaveStep,
@@ -12,7 +13,6 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Once;
 use uuid::Uuid;
-use zeroize::Zeroizing;
 
 pub const PASSWORD: &str = "demopass";
 pub const V4_40: &str = "test_db_kdbx4_with_password_argon2.kdbx";
@@ -50,8 +50,8 @@ pub fn key() -> DatabaseKey {
     DatabaseKey::new().with_password(PASSWORD)
 }
 
-pub fn s(value: &str) -> Zeroizing<String> {
-    Zeroizing::new(value.to_string())
+pub fn s(value: &str) -> SecretText {
+    SecretText::new(value.to_string())
 }
 
 pub struct FailAt(pub SaveStep, pub io::ErrorKind);
@@ -218,7 +218,7 @@ pub fn unchanged_edit(db: &Database, uuid: Uuid) -> RxEntryEdit {
         .map(|(name, value)| RxFieldEdit {
             original_name: Some(name.clone()),
             name: name.clone(),
-            value: s(value.get()),
+            value: Some(s(value.get())),
             protected: value.is_protected(),
         })
         .collect();
@@ -226,7 +226,7 @@ pub fn unchanged_edit(db: &Database, uuid: Uuid) -> RxEntryEdit {
         uuid,
         title: text("Title"),
         username: text("UserName"),
-        password: text("Password"),
+        password: Some(text("Password")),
         url: text("URL"),
         notes: text("Notes"),
         custom_fields,
@@ -236,7 +236,7 @@ pub fn unchanged_edit(db: &Database, uuid: Uuid) -> RxEntryEdit {
 
 pub fn password_edit(db: &Database, uuid: Uuid, password: &str) -> RxEdit {
     let mut edit = unchanged_edit(db, uuid);
-    edit.password = s(password);
+    edit.password = Some(s(password));
     RxEdit::UpdateEntry(edit)
 }
 

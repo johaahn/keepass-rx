@@ -1,17 +1,24 @@
 use std::collections::HashMap;
 
 use uuid::Uuid;
-use zeroize::Zeroizing;
+
+use crate::crypto::locking::SecretText;
 
 use super::rx_edit::{EditError, EditProblem, RxEntryEdit, RxFieldEdit};
 use super::rx_entry::{RxEntry, RxFieldSource};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EditValue {
-    Text(String),
+    Text(SecretText),
     Flag(bool),
     List(Vec<EditValue>),
     Map(HashMap<String, EditValue>),
+}
+
+impl EditValue {
+    pub fn text(value: impl Into<String>) -> Self {
+        Self::Text(SecretText::new(value.into()))
+    }
 }
 
 pub type EditValues = HashMap<String, EditValue>;
@@ -20,10 +27,18 @@ fn invalid(reason: String) -> EditError {
     EditError::Invalid(reason)
 }
 
-fn text(values: &EditValues, key: &str) -> Result<String, EditError> {
+fn text(values: &EditValues, key: &str) -> Result<SecretText, EditError> {
     match values.get(key) {
         Some(EditValue::Text(value)) => Ok(value.clone()),
         _ => Err(invalid(format!("missing text value {key:?}"))),
+    }
+}
+
+fn optional_text(values: &EditValues, key: &str) -> Result<Option<SecretText>, EditError> {
+    match values.get(key) {
+        Some(EditValue::Text(value)) => Ok(Some(value.clone())),
+        None => Ok(None),
+        _ => Err(invalid(format!("value {key:?} is not text"))),
     }
 }
 
@@ -45,15 +60,17 @@ fn field_edit(item: &EditValue) -> Result<RxFieldEdit, EditError> {
         _ => return Err(invalid("missing flag \"protected\"".into())),
     };
     Ok(RxFieldEdit {
-        original_name: Some(original).filter(|name| !name.is_empty()),
-        name: text(map, "name")?,
-        value: Zeroizing::new(text(map, "value")?),
+        original_name: Some(original.to_string()).filter(|name| !name.is_empty()),
+        name: text(map, "name")?.to_string(),
+        value: optional_text(map, "value")?,
         protected,
     })
 }
 
 fn is_blank_new_row(field: &RxFieldEdit) -> bool {
-    field.original_name.is_none() && field.name.trim().is_empty() && field.value.is_empty()
+    field.original_name.is_none()
+        && field.name.trim().is_empty()
+        && field.value.as_ref().is_none_or(|value| value.is_empty())
 }
 
 impl RxEntryEdit {
@@ -72,7 +89,7 @@ impl RxEntryEdit {
         let removed_fields = list(values, "removedFields")?
             .iter()
             .map(|item| match item {
-                EditValue::Text(name) => Ok(name.clone()),
+                EditValue::Text(name) => Ok(name.to_string()),
                 _ => Err(invalid("removed field is not text".into())),
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -81,11 +98,11 @@ impl RxEntryEdit {
         let custom_fields = rows.into_iter().map(|(_, field)| field).collect();
         let edit = Self {
             uuid,
-            title: Zeroizing::new(text(values, "title")?),
-            username: Zeroizing::new(text(values, "username")?),
-            password: Zeroizing::new(text(values, "password")?),
-            url: Zeroizing::new(text(values, "url")?),
-            notes: Zeroizing::new(text(values, "notes")?),
+            title: text(values, "title")?,
+            username: text(values, "username")?,
+            password: optional_text(values, "password")?,
+            url: text(values, "url")?,
+            notes: text(values, "notes")?,
             custom_fields,
             removed_fields,
         };
@@ -97,15 +114,17 @@ impl RxEntryEdit {
     }
 
     pub fn values_over(&self, mut values: EditValues) -> EditValues {
-        let text = |value: &str| EditValue::Text(value.to_string());
+        let text = |value: &str| EditValue::text(value);
         for (key, value) in [
-            ("title", &self.title),
-            ("username", &self.username),
-            ("password", &self.password),
-            ("url", &self.url),
-            ("notes", &self.notes),
+            ("title", Some(&self.title)),
+            ("username", Some(&self.username)),
+            ("password", self.password.as_ref()),
+            ("url", Some(&self.url)),
+            ("notes", Some(&self.notes)),
         ] {
-            values.insert(key.to_string(), text(value));
+            if let Some(value) = value {
+                values.insert(key.to_string(), text(value));
+            }
         }
         let read_only = match values.remove("customFields") {
             Some(EditValue::List(fields)) => fields
@@ -118,16 +137,19 @@ impl RxEntryEdit {
             _ => Vec::new(),
         };
         let edited = self.custom_fields.iter().map(|field| {
-            EditValue::Map(HashMap::from([
+            let mut map = HashMap::from([
                 (
                     "originalName".to_string(),
                     text(field.original_name.as_deref().unwrap_or_default()),
                 ),
                 ("name".to_string(), text(&field.name)),
-                ("value".to_string(), text(&field.value)),
                 ("protected".to_string(), EditValue::Flag(field.protected)),
                 ("editable".to_string(), EditValue::Flag(true)),
-            ]))
+            ]);
+            if let Some(value) = &field.value {
+                map.insert("value".to_string(), text(value));
+            }
+            EditValue::Map(map)
         });
         values.insert(
             "customFields".to_string(),
@@ -159,7 +181,7 @@ pub fn validate_edit_values(values: &EditValues) -> Vec<EditProblem> {
 
 fn value_text(value: Option<super::rx_entry::RxValueKeyRef<'_>>) -> EditValue {
     let text = value.and_then(|v| v.value()).unwrap_or_default();
-    EditValue::Text(text.to_string())
+    EditValue::Text(SecretText::new(text.to_string()))
 }
 
 impl RxEntry {
@@ -170,7 +192,7 @@ impl RxEntry {
             .map(|(name, value, source)| {
                 let protected = value.is_hidden_by_default();
                 EditValue::Map(HashMap::from([
-                    ("name".to_string(), EditValue::Text(name.clone())),
+                    ("name".to_string(), EditValue::text(name.as_str())),
                     ("value".to_string(), value_text(Some(value))),
                     ("protected".to_string(), EditValue::Flag(protected)),
                     (
@@ -182,7 +204,7 @@ impl RxEntry {
             .collect();
 
         HashMap::from([
-            ("uuid".to_string(), EditValue::Text(self.uuid.to_string())),
+            ("uuid".to_string(), EditValue::text(self.uuid.to_string())),
             ("title".to_string(), value_text(self.title())),
             ("username".to_string(), value_text(self.username())),
             ("password".to_string(), value_text(self.password())),
@@ -198,7 +220,7 @@ mod tests {
     use super::*;
 
     fn t(value: &str) -> EditValue {
-        EditValue::Text(value.to_string())
+        EditValue::text(value)
     }
 
     fn field(original: &str, name: &str, value: &str, protected: bool) -> EditValue {
@@ -237,7 +259,7 @@ mod tests {
 
         assert_eq!(edit.uuid, uuid);
         assert_eq!(edit.title.as_str(), "Title");
-        assert_eq!(edit.password.as_str(), "secret");
+        assert_eq!(edit.password.as_deref(), Some("secret"));
         assert_eq!(edit.removed_fields, vec!["Old".to_string()]);
         assert_eq!(edit.custom_fields.len(), 2);
         assert_eq!(edit.custom_fields[0].original_name.as_deref(), Some("PIN"));
@@ -295,8 +317,26 @@ mod tests {
     #[test]
     fn missing_text_value_fails() {
         let mut values = base();
-        values.remove("password");
+        values.remove("title");
         assert!(RxEntryEdit::from_values(Uuid::new_v4(), &values).is_err());
+    }
+
+    #[test]
+    fn missing_secret_values_are_absent() {
+        let mut values = base();
+        values.remove("password");
+        let mut pin = field("PIN", "PIN", "1234", true);
+        if let EditValue::Map(map) = &mut pin {
+            map.remove("value");
+        }
+        values.insert("customFields".into(), EditValue::List(vec![pin]));
+
+        let edit = RxEntryEdit::from_values(Uuid::new_v4(), &values).unwrap();
+        assert!(edit.password.is_none());
+        assert!(edit.custom_fields[0].value.is_none());
+
+        let over = edit.values_over(base());
+        assert_eq!(over.get("password"), Some(&t("secret")));
     }
 
     #[test]

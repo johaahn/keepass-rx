@@ -1,10 +1,25 @@
 use anyhow::Result;
+use chrono::{DateTime, Datelike, Local, Timelike};
 use log::{debug, error, info, warn};
+use qmeta_async::with_executor;
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 use dirs::data_dir;
 
-use super::RxDbType;
+use std::str::FromStr;
+use uuid::Uuid;
+
+use secstr::SecUtf8;
+use zeroize::Zeroize;
+
+use super::actor::{
+    DiscardDraft, GetEntryForEdit, ResolveStagedEdit, SaveCredential, SaveDraft, SaveEntry,
+    StagedChoice,
+};
+use super::{KeepassRx, RxDbType};
+use crate::rx::{RxEntryEdit, edit_values_from_map, validate_edit_values};
+use qmetaobject::{QDate, QDateTime, QString, QTime, QVariant, QVariantList, QVariantMap};
 
 #[cfg(not(feature = "sailfish"))]
 const APP_ID: &'static str = "keepassrx.projectmoon";
@@ -107,4 +122,103 @@ pub fn move_old_dirs_and_files() -> Result<()> {
     }
 
     Ok(())
+}
+
+pub fn save_entry_message(
+    entry_uuid: &QString,
+    values: QVariantMap,
+    credential: &QString,
+) -> Result<SaveEntry, String> {
+    let uuid = Uuid::from_str(&entry_uuid.to_string()).map_err(|err| err.to_string())?;
+    let edit = RxEntryEdit::from_values(uuid, &edit_values_from_map(values))
+        .map_err(|err| err.to_string())?;
+    Ok(SaveEntry {
+        edit,
+        credential: SaveCredential::from_input(&credential.to_string()),
+    })
+}
+
+pub fn entry_edit_problems(values: QVariantMap) -> QVariantList {
+    validate_edit_values(&edit_values_from_map(values))
+        .into_iter()
+        .filter_map(|problem| {
+            let index = i32::try_from(problem.index?).ok()?;
+            let mut map = QVariantMap::default();
+            map.insert("index".into(), QVariant::from(index));
+            map.insert("part".into(), QVariant::from(QString::from("name")));
+            map.insert(
+                "message".into(),
+                QVariant::from(QString::from(problem.message)),
+            );
+            Some(QVariant::from(map))
+        })
+        .collect()
+}
+
+pub fn qstring_to_secure_utf8(value: &QString) -> SecUtf8 {
+    let utf16 = value.to_slice();
+    let mut utf8 = Vec::with_capacity(utf16.len());
+
+    for ch in char::decode_utf16(utf16.iter().copied()) {
+        let ch = ch.unwrap_or(char::REPLACEMENT_CHARACTER);
+        let mut buf = [0u8; 4];
+        utf8.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
+    }
+
+    let secure = std::str::from_utf8(&utf8)
+        .ok()
+        .and_then(|s| SecUtf8::from_str(s).ok())
+        .unwrap_or_else(|| SecUtf8::from(""));
+
+    utf8.zeroize();
+    secure
+}
+
+pub fn qdatetime_from_system_time(time: SystemTime) -> QDateTime {
+    let local: DateTime<Local> = time.into();
+    let date = QDate::from_y_m_d(local.year(), local.month() as i32, local.day() as i32);
+    let time = QTime::from_h_m_s_ms(
+        local.hour() as i32,
+        local.minute() as i32,
+        Some(local.second() as i32),
+        Some(local.timestamp_subsec_millis() as i32),
+    );
+
+    QDateTime::from_date_time_local_timezone(date, time)
+}
+
+impl KeepassRx {
+    #[with_executor]
+    pub(super) fn resolve_staged_edit(&self, choice: QString) {
+        match StagedChoice::parse(&choice.to_string()) {
+            Ok(choice) => {
+                actix::spawn(self.actor_ref().send(ResolveStagedEdit(choice)));
+            }
+            Err(err) => self.stagedEditFailed(QString::from(err.to_string())),
+        }
+    }
+
+    #[with_executor]
+    pub(super) fn get_entry_for_edit(&self, entry_uuid: QString) {
+        match Uuid::from_str(&entry_uuid.to_string()) {
+            Ok(entry_uuid) => {
+                actix::spawn(self.actor_ref().send(GetEntryForEdit { entry_uuid }));
+            }
+            Err(err) => self.errorReceived(err.to_string()),
+        }
+    }
+
+    pub(super) fn save_draft(&self, entry_uuid: QString, values: QVariantMap) {
+        match save_entry_message(&entry_uuid, values, &QString::default()) {
+            Ok(message) => self.actor_ref().do_send(SaveDraft(message.edit)),
+            Err(err) => warn!("Could not keep the unsaved changes: {err}"),
+        }
+    }
+
+    pub(super) fn discard_draft(&self, entry_uuid: QString) {
+        match Uuid::from_str(&entry_uuid.to_string()) {
+            Ok(uuid) => self.actor_ref().do_send(DiscardDraft(uuid)),
+            Err(err) => warn!("Could not discard the unsaved changes: {err}"),
+        }
+    }
 }

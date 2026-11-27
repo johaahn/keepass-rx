@@ -21,6 +21,11 @@ ApplicationWindow {
     id: applicationWindow
 
     property alias uiDatabase: uiDatabaseObj
+    signal systemUnlockRequested()
+    readonly property bool lockingAvailable: SettingsBridge.databaseLocking && keepassrx.saveAuthMethod === "system"
+
+    property var entryEditor: null
+    property string draftUuid: ""
 
     property string coverEntryUuid: ""
     property string coverEntryTitle: ""
@@ -42,7 +47,9 @@ ApplicationWindow {
         }
     }
 
-    initialPage: Component { DatabaseListPage {} }
+    initialPage: keepassrx.isMasterPasswordEncrypted
+        ? Qt.resolvedUrl("pages/UnlockPage.qml")
+        : Qt.resolvedUrl("pages/DatabaseListPage.qml")
     allowedOrientations: defaultAllowedOrientations
 
     // Cover can't see this window's ids; state is pushed in via the bindings below.
@@ -56,7 +63,12 @@ ApplicationWindow {
             hasPassword: applicationWindow.coverHasPassword
             hasTotp: applicationWindow.coverHasTotp
             hasUsername: applicationWindow.coverHasUsername
-            onRequestUnlock: applicationWindow.activate()
+            onRequestUnlock: {
+                applicationWindow.activate();
+                if (applicationWindow.lockingAvailable && keepassrx.isMasterPasswordEncrypted) {
+                    applicationWindow.systemUnlockRequested();
+                }
+            }
             onRequestCopy: {
                 var uuid = applicationWindow.coverEntryUuid;
                 if (kind === "password") {
@@ -129,7 +141,14 @@ ApplicationWindow {
         }
     }
 
+    function saveDraft() {
+        if (entryEditor) {
+            entryEditor.saveDraft();
+        }
+    }
+
     function closeDatabase() {
+        saveDraft();
         clearSensitiveUiState();
         keepassrx.invalidateMasterPassword();
         keepassrx.guiState = 'NotOpen';
@@ -137,6 +156,7 @@ ApplicationWindow {
     }
 
     function lockDatabase() {
+        saveDraft();
         clearSensitiveUiState();
         keepassrx.closeDatabase();
         keepassrx.guiState = 'Locked';
@@ -160,7 +180,7 @@ ApplicationWindow {
             if (!keepassrx.databaseOpen) {
                 return;
             }
-            if (SettingsBridge.databaseLocking) {
+            if (applicationWindow.lockingAvailable) {
                 applicationWindow.lockDatabase();
             } else {
                 applicationWindow.closeDatabase();
@@ -176,14 +196,37 @@ ApplicationWindow {
             applicationWindow.notify(error);
         }
 
+        onEntrySavedWithConflictCopy: {
+            applicationWindow.notify(Tr.tr("Another app changed the database while saving. Its version was kept as %1.").arg(fileName));
+        }
+
         onDatabaseOpened: {
             keepassrx.guiState = 'Open';
             keepassrx.encryptMasterPassword();
+            pageStack.completeAnimation();
             pageStack.replaceAbove(null, Qt.resolvedUrl("pages/EntriesPage.qml"));
         }
 
+        onStagedEditFound: {
+            pageStack.completeAnimation();
+            pageStack.replaceAbove(null, Qt.resolvedUrl("pages/StagedEditPage.qml"), {
+                entryTitle: title,
+                entryChanged: entryChanged,
+                error: error
+            });
+        }
+
+        onStagedDraftFound: {
+            applicationWindow.draftUuid = entryUuid;
+            keepassrx.getSingleEntry(entryUuid);
+        }
+
+        onStagedEditFailed: {
+            applicationWindow.notify(Tr.tr("The unsaved edit could not be applied or discarded: %1").arg(message));
+        }
+
         onViewModeChanged: {
-            if (keepassrx.databaseOpen) {
+            if (keepassrx.databaseOpen && keepassrx.guiState === 'Open') {
                 pageStack.replaceAbove(null, Qt.resolvedUrl("pages/EntriesPage.qml"));
             }
         }
@@ -195,6 +238,12 @@ ApplicationWindow {
 
         onDatabaseClosed: applicationWindow.clearSensitiveUiState()
         onMasterPasswordInvalidated: applicationWindow.clearSensitiveUiState()
+
+        onCodeLimitReached: {
+            keepassrx.guiState = 'NotOpen';
+            pageStack.replaceAbove(null, Qt.resolvedUrl("pages/DatabaseListPage.qml"));
+            applicationWindow.notify(Tr.tr("Authentication failed too many times. Enter the full database password to open the database."));
+        }
 
         // Qt 5.6 Connections expose signal args by their declared names.
         onFieldValueReceived: {

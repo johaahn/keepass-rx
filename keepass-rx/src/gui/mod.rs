@@ -1,24 +1,31 @@
 use actix::prelude::*;
 use anyhow::{Result, anyhow};
-use chrono::{DateTime, Datelike, Local, Timelike};
 use colors::wash_out_by_blending;
 use gettextrs::pgettext;
 use log::{debug, info, warn};
 use qmeta_async::with_executor;
-use qmetaobject::{QDate, QDateTime, QMetaType, QStringList, QTime, QVariantMap, prelude::*};
+use qmetaobject::{
+    QDateTime, QMetaType, QStringList, QVariantList, QVariantMap, SimpleListModel, prelude::*,
+};
+use qml::RxUiStagedChange;
 use secstr::SecUtf8;
+use std::cell::RefCell;
 use std::fs::{create_dir_all, remove_dir_all};
 use std::path::Path;
 use std::str::FromStr;
-use std::time::SystemTime;
 use unicase::UniCase;
 use uuid::Uuid;
 use zeroize::Zeroize;
 
 pub(crate) mod actor;
+#[cfg(all(test, feature = "gui"))]
+mod actor_tests;
 pub(crate) mod colors;
 pub(crate) mod instructions;
+#[cfg(feature = "sailfish")]
+pub(crate) mod polkit_auth;
 pub(crate) mod qml;
+pub(crate) mod save_auth;
 pub(crate) mod settings;
 pub(crate) mod utils;
 
@@ -123,7 +130,6 @@ impl QMetaType for RxDbType {
             return None;
         }
 
-        // Probably should check this here.
         match variant.to_int() {
             0 => Some(RxDbType::Imported),
             1 => Some(RxDbType::Synced),
@@ -174,19 +180,6 @@ impl QMetaType for RxViewMode {
     const CONVERSION_TO_STRING: Option<fn(&Self) -> QString> = Some(view_mode_to_string);
 }
 
-fn qdatetime_from_system_time(time: SystemTime) -> QDateTime {
-    let local: DateTime<Local> = time.into();
-    let date = QDate::from_y_m_d(local.year(), local.month() as i32, local.day() as i32);
-    let time = QTime::from_h_m_s_ms(
-        local.hour() as i32,
-        local.minute() as i32,
-        Some(local.second() as i32),
-        Some(local.timestamp_subsec_millis() as i32),
-    );
-
-    QDateTime::from_date_time_local_timezone(date, time)
-}
-
 #[derive(QObject, Default)]
 #[allow(non_snake_case, dead_code)]
 pub struct KeepassRx {
@@ -196,6 +189,9 @@ pub struct KeepassRx {
     guiState: qt_property!(RxGuiState; NOTIFY guiStateChanged),
     viewMode: qt_property!(RxViewMode; READ getViewMode WRITE setViewMode NOTIFY viewModeChanged),
     databaseOpen: qt_property!(bool),
+    canEdit: qt_property!(bool; NOTIFY canEditChanged),
+    saving: qt_property!(bool; NOTIFY savingChanged),
+    saveAuthMethod: qt_property!(QString; NOTIFY saveAuthMethodChanged),
     isMasterPasswordEncrypted: qt_property!(bool; NOTIFY masterPasswordStateChanged),
     rootGroupUuid: qt_property!(QString; NOTIFY rootGroupUuidChanged),
     metadata: qt_property!(QVariant; NOTIFY metadataChanged),
@@ -216,6 +212,40 @@ pub struct KeepassRx {
     getFieldValue: qt_method!(fn(&self, entry_uuid: QString, field_name: QString)),
     revealFieldValue: qt_method!(fn(&self, entry_uuid: QString, field_name: QString)),
 
+    getEntryForEdit: qt_method!(
+        fn getEntryForEdit(&self, entry_uuid: QString) {
+            self.get_entry_for_edit(entry_uuid);
+        }
+    ),
+    saveEntry: qt_method!(
+        fn saveEntry(&self, entry_uuid: QString, values: QVariantMap, credential: QString) {
+            self.save_entry(entry_uuid, values, credential);
+        }
+    ),
+
+    saveDraft: qt_method!(
+        fn saveDraft(&self, entry_uuid: QString, values: QVariantMap) {
+            self.save_draft(entry_uuid, values);
+        }
+    ),
+    discardDraft: qt_method!(
+        fn discardDraft(&self, entry_uuid: QString) {
+            self.discard_draft(entry_uuid);
+        }
+    ),
+
+    resolveStagedEdit: qt_method!(
+        fn resolveStagedEdit(&self, choice: QString) {
+            self.resolve_staged_edit(choice);
+        }
+    ),
+
+    validateEntryEdit: qt_method!(
+        fn validateEntryEdit(&self, values: QVariantMap) -> QVariantList {
+            entry_edit_problems(values)
+        }
+    ),
+
     // easy-open management
     storeMasterPassword: qt_method!(fn(&self, master_password: QString)),
     encryptMasterPassword: qt_method!(fn(&self)),
@@ -223,7 +253,6 @@ pub struct KeepassRx {
     invalidateMasterPassword: qt_method!(fn(&self)),
     checkLockingStatus: qt_method!(fn(&self)),
 
-    // misc utility functions
     washOutColor: qt_method!(fn(&self, hex_color: QString) -> QVariantMap),
 
     // db management signals
@@ -238,6 +267,24 @@ pub struct KeepassRx {
     databaseDeleted: qt_signal!(db_name: QString),
     databaseOpenFailed: qt_signal!(message: String, credentialsRejected: bool),
     keyFileSet: qt_signal!(),
+    canEditChanged: qt_signal!(),
+    savingChanged: qt_signal!(),
+    saveAuthMethodChanged: qt_signal!(),
+    entryForEditReceived: qt_signal!(entry: QVariantMap),
+    entrySaved: qt_signal!(entryUuid: QString),
+    entrySavedWithConflictCopy: qt_signal!(fileName: QString),
+    entrySaveFailed: qt_signal!(message: QString, conflict: bool),
+    entrySaveAuthRejected: qt_signal!(left: i32),
+    entrySavePasswordRejected: qt_signal!(),
+    codeLimitReached: qt_signal!(),
+    entrySaveCodeRequired: qt_signal!(),
+    unlockCodeRequired: qt_signal!(),
+    unlockAuthRejected: qt_signal!(left: i32),
+    entryEditInvalid: qt_signal!(problems: QVariantList),
+    stagedEditFound: qt_signal!(title: QString, entryChanged: bool, error: QString),
+    stagedChanges: qt_property!(RefCell<SimpleListModel<RxUiStagedChange>>; CONST),
+    stagedEditFailed: qt_signal!(message: QString),
+    stagedDraftFound: qt_signal!(entryUuid: QString),
 
     // data signals
     metadataChanged: qt_signal!(),
@@ -372,8 +419,6 @@ impl KeepassRx {
                 dest.display()
             );
 
-            // Nuke db.kdbx if it exists and is a directory for some
-            // reason. Can result from corruption or weirdness.
             if dest.exists() && dest.is_dir() {
                 warn!(
                     "{} is a directory for some reason. Removing.",
@@ -468,6 +513,21 @@ impl KeepassRx {
     }
 
     #[with_executor]
+    fn save_entry(&self, entry_uuid: QString, values: QVariantMap, credential: QString) {
+        let problems = entry_edit_problems(values.clone());
+        if problems.len() > 0 {
+            self.entryEditInvalid(problems);
+            return;
+        }
+        match save_entry_message(&entry_uuid, values, &credential) {
+            Ok(message) => {
+                actix::spawn(self.actor_ref().send(message));
+            }
+            Err(message) => self.entrySaveFailed(QString::from(message), false),
+        }
+    }
+
+    #[with_executor]
     pub fn getTotp(&self, entry_uuid: QString) {
         let entry_uuid = entry_uuid.to_string();
         let actor = self.actor_ref();
@@ -540,23 +600,4 @@ impl KeepassRx {
             .expect("No color generated")
             .into()
     }
-}
-
-fn qstring_to_secure_utf8(value: &QString) -> SecUtf8 {
-    let utf16 = value.to_slice();
-    let mut utf8 = Vec::with_capacity(utf16.len());
-
-    for ch in char::decode_utf16(utf16.iter().copied()) {
-        let ch = ch.unwrap_or(char::REPLACEMENT_CHARACTER);
-        let mut buf = [0u8; 4];
-        utf8.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
-    }
-
-    let secure = std::str::from_utf8(&utf8)
-        .ok()
-        .and_then(|s| SecUtf8::from_str(s).ok())
-        .unwrap_or_else(|| SecUtf8::from(""));
-
-    utf8.zeroize();
-    secure
 }

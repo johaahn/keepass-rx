@@ -12,26 +12,29 @@ actor-macro = { path = "../actor-macro" }
 mirror_from_macro = { path = "../mirror_from_macro" }
 qmetaobject = { version = "0.2.9" }
 chrono = "0.4"
+rustix = { version = "1", features = ["fs"] }
+tempfile = "3"
 gettext-rs = "0.7"
 cstr = "0.2.11"
 cpp = "0.5"
 dirs = "6.0.0"
 anyhow = "1.0.100"
 keepass = { version = "0.17.0", features = ["totp", "serialization", "save_kdbx4"] }
-tempfile = "3"
+atomic-write-file = "0.3.1"
+thiserror = "2"
 sha2 = "0.10"
 humanize-duration = "0.0.7"
 uriparse = "0.6.4"
 querystring = "1.1.0"
 totp-rs = { version = "5.7.0", features = ["steam"] }
-uuid = { version = "1.18.1", features = ["zerocopy", "v5"] }
+uuid = { version = "1.18.1", features = ["zerocopy", "v5", "serde"] }
 tokio = { version = "1.48.0", features = ["full"] }
 actix = "0.13.5"
 actix-rt = "2.11.0"
 qmeta-async = { git = "https://gitlab.com/rubdos/qmeta-async", rev = "da4dadad" }
 base64 = "0.22.1"
 infer = "0.19.0"
-zeroize = { version = "1.8.2", features = ["alloc", "aarch64", "derive", "std"] }
+zeroize = { version = "1.8.2", features = ["alloc", "aarch64", "derive", "std", "serde"] }
 take_mut = "0.2.2"
 aes-gcm = { version = "0.10.3", features = ["zeroize"] }
 secstr = "0.5.1"
@@ -47,7 +50,7 @@ palette = "0.7.6"
 poison-guard = "0.1.0"
 fuzzy-matcher = "0.3.7"
 qttypes = "0.2.12"
-serde = "1.0.228"
+serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.145"
 deunicode = "1.6.2"
 enum_dispatch = "0.3.13"
@@ -64,19 +67,27 @@ linux-keyutils = "0.2"
 # QQuickView). Only pulled in for the SFOS build via the `sailfish` feature.
 sailors = { git = "https://gitlab.com/whisperfish/sailo-rs.git", optional = true }
 
+# Polkit CheckAuthorization over the system bus for the Sailfish OS save prompt.
+zbus = { version = "5.19", default-features = false, features = ["blocking-api", "async-io", "p2p"], optional = true }
+
 [build-dependencies]
 cpp_build = "0.5"
 walkdir = "2.5.0"
 cc = "1.2.43"
+
+[dev-dependencies]
+roxmltree = "0.20"
+keepassrx = { path = ".", features = ["test-keyring"] }
 
 [features]
 # Compile the GUI portion of the application (link QT etc). This is the shared
 # GUI code; the platform (Ubuntu Touch vs Sailfish OS) is selected by whether
 # `sailfish` is also enabled.
 gui = []
+test-keyring = []
 # Native Sailfish OS build: Silica UI booted via sailo-rs. Implies `gui`.
 # Without this feature (plain `gui`), the Ubuntu Touch / Lomiri build is produced.
-sailfish = ["gui", "sailors"]
+sailfish = ["gui", "sailors", "dep:zbus"]
 # Harbour (Jolla Store) variant of the Sailfish OS build.
 harbour = ["sailfish"]
 default = []

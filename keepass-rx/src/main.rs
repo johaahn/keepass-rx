@@ -49,7 +49,7 @@ use std::sync::OnceLock;
 #[cfg(feature = "gui")]
 use std::sync::atomic::Ordering;
 
-pub use keepassrx::{crypto, license, rx};
+pub use keepassrx::{crypto, device, license, rx};
 
 use crate::crypto::locking::lock_policy;
 #[cfg(feature = "gui")]
@@ -57,6 +57,8 @@ use crate::rx::closing::APP_CLOSING;
 
 #[cfg(feature = "gui")]
 mod actor;
+#[cfg(all(feature = "gui", target_pointer_width = "64"))]
+mod allocator;
 #[cfg(feature = "gui")]
 mod app;
 #[cfg(feature = "gui")]
@@ -374,6 +376,13 @@ fn harden_process_limits() {
     }
 
     info!("Memory lock policy: {:?}", lock_policy());
+    #[cfg(all(feature = "gui", target_pointer_width = "64"))]
+    {
+        info!("Memory allocator: {:?}", allocator::active());
+        if device::device_name().is_none() {
+            warn!("Could not determine the device name");
+        }
+    }
 
     let no_core = Rlimit {
         current: Some(0),

@@ -2,14 +2,21 @@ use std::collections::HashSet;
 use std::fmt;
 
 use gettextrs::gettext;
-use keepass::db::{Database, EntryId, History, Times, Value};
+use keepass::db::{Database, Entry, EntryId, EntryMut, EntryTrack, History, Times, Value};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::crypto::constant_time_eq;
 use crate::crypto::locking::SecretText;
 
+use super::rx_edit_extras::{RxExpiryEdit, apply_expiry, apply_tags, expiry_matches};
+use super::rx_edit_files::{
+    RxAttachmentAdd, RxIconEdit, apply_attachments, apply_icon, attachments_match,
+    check_attachments, icon_matches, resolve_icon,
+};
+use super::rx_edit_urls::{apply_urls, split_urls, urls_match};
 use super::rx_entry::should_hide_field;
+use super::rx_otp::RxOtpEdit;
 use super::save::SaveError;
 
 const TITLE: &str = "Title";
@@ -26,7 +33,7 @@ pub enum RxEdit {
     UpdateEntry(RxEntryEdit),
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct RxEntryEdit {
     pub uuid: Uuid,
     pub title: SecretText,
@@ -37,6 +44,21 @@ pub struct RxEntryEdit {
     pub notes: SecretText,
     pub custom_fields: Vec<RxFieldEdit>,
     pub removed_fields: Vec<String>,
+    /// The URLs after the first one. None leaves them as they are.
+    #[serde(default)]
+    pub additional_urls: Option<Vec<SecretText>>,
+    #[serde(default)]
+    pub tags: Option<Vec<String>>,
+    #[serde(default)]
+    pub expiry: Option<RxExpiryEdit>,
+    #[serde(default)]
+    pub otp: Option<RxOtpEdit>,
+    #[serde(default)]
+    pub icon: Option<RxIconEdit>,
+    #[serde(default)]
+    pub added_attachments: Vec<RxAttachmentAdd>,
+    #[serde(default)]
+    pub removed_attachments: Vec<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -56,6 +78,9 @@ impl RxFieldEdit {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EditProblem {
+    /// The edit page row the problem belongs to: "field" for a custom
+    /// field, "otp" or "attachment".
+    pub part: &'static str,
     pub index: Option<usize>,
     pub message: String,
 }
@@ -130,6 +155,18 @@ impl RxEntryEdit {
         if self.password.is_none() {
             self.password = draft.password.clone();
         }
+        if let (Some(RxIconEdit::New(data @ None)), Some(RxIconEdit::New(Some(saved)))) =
+            (&mut self.icon, &draft.icon)
+        {
+            *data = Some(saved.clone());
+        }
+        for added in self.added_attachments.iter_mut().filter(|a| a.data.is_none()) {
+            added.data = draft
+                .added_attachments
+                .iter()
+                .find(|saved| saved.name == added.name)
+                .and_then(|saved| saved.data.clone());
+        }
         for field in self.custom_fields.iter_mut().filter(|f| f.value.is_none()) {
             field.value = draft
                 .custom_fields
@@ -152,6 +189,7 @@ impl RxEntryEdit {
         for (index, field) in self.custom_fields.iter().enumerate() {
             let mut problem = |message: String| {
                 problems.push(EditProblem {
+                    part: "field",
                     index: Some(index),
                     message,
                 })
@@ -182,8 +220,16 @@ impl RxEntryEdit {
                 continue;
             };
             problems.push(EditProblem {
+                part: "field",
                 index: None,
                 message: message.replace("{}", name),
+            });
+        }
+        if let Some(message) = self.otp.as_ref().and_then(RxOtpEdit::problem) {
+            problems.push(EditProblem {
+                part: "otp",
+                index: None,
+                message,
             });
         }
         problems
@@ -196,7 +242,57 @@ impl RxEntryEdit {
             .meta
             .history_max_items
             .and_then(|max| usize::try_from(max).ok());
+        self.check_fields(db)?;
+        check_attachments(db, self.id(), &self.removed_attachments, &self.added_attachments)?;
+        let icon = self.icon.as_ref().map(|icon| resolve_icon(db, icon)).transpose()?;
+        let otp = self.otp_link()?;
+        let (primary, urls) = split_urls(&self.url, self.additional_urls.as_deref());
 
+        let mut entry = db
+            .entry_mut(self.id())
+            .ok_or(EditError::EntryNotFound(self.uuid))?;
+        entry.edit_tracking(|tracked| {
+            self.write_fields(tracked, &primary);
+            if let Some(urls) = &urls {
+                apply_urls(tracked, urls);
+            }
+            if let Some(tags) = &self.tags {
+                apply_tags(tracked, tags);
+            }
+            if let Some(expiry) = &self.expiry {
+                apply_expiry(tracked, expiry);
+            }
+            match &otp {
+                Some(None) => {
+                    tracked.fields.remove(OTP);
+                }
+                Some(Some(link)) if !holds(tracked.fields.get(OTP), link) => {
+                    tracked.fields.insert(OTP.into(), value_of(link, true));
+                }
+                _ => {}
+            }
+            if let Some(icon) = icon {
+                apply_icon(tracked, icon);
+            }
+            tracked.times.last_modification = Some(Times::now());
+        });
+        trim_history(&mut entry, history_max);
+
+        db.remove_unused_attachments();
+        apply_attachments(db, self.id(), &self.removed_attachments, &self.added_attachments);
+        Ok(())
+    }
+
+    /// The `otp` link to write: None leaves the field, Some(None) removes it.
+    fn otp_link(&self) -> Result<Option<Option<SecretText>>, EditError> {
+        match &self.otp {
+            None => Ok(None),
+            Some(otp) if otp.remove => Ok(Some(None)),
+            Some(otp) => otp.link().map(Some).map(Some).map_err(EditError::Invalid),
+        }
+    }
+
+    fn check_fields(&self, db: &Database) -> Result<(), EditError> {
         let existing: HashSet<String> = db
             .entry(self.id())
             .ok_or(EditError::EntryNotFound(self.uuid))?
@@ -230,87 +326,65 @@ impl RxEntryEdit {
                 )));
             }
         }
-
-        let mut entry = db
-            .entry_mut(self.id())
-            .ok_or(EditError::EntryNotFound(self.uuid))?;
-
-        entry.edit_tracking(|tracked| {
-            for (key, text) in [
-                (TITLE, &self.title),
-                (USERNAME, &self.username),
-                (URL, &self.url),
-                (NOTES, &self.notes),
-            ] {
-                if !holds(tracked.fields.get(key), text) {
-                    let protected = tracked.fields.get(key).is_some_and(Value::is_protected);
-                    tracked.fields.insert(key.into(), value_of(text, protected));
-                }
-            }
-            let password = tracked.fields.get(PASSWORD);
-            let protected = password.is_some_and(Value::is_protected);
-            let replacement = match (&self.password, password) {
-                (Some(text), current) if !holds(current, text) || !protected => {
-                    Some(value_of(text, true))
-                }
-                (None, Some(current)) if !protected => Some(value_of(current.get(), true)),
-                _ => None,
-            };
-            if let Some(value) = replacement {
-                tracked.fields.insert(PASSWORD.into(), value);
-            }
-
-            for name in &self.removed_fields {
-                tracked.fields.remove(name);
-            }
-            let changed: Vec<(&RxFieldEdit, Value<String>)> = self
-                .custom_fields
-                .iter()
-                .filter(|field| {
-                    let current = tracked.fields.get(&field.name);
-                    field.original_name.as_deref() != Some(field.name.as_str())
-                        || field
-                            .value
-                            .as_ref()
-                            .is_some_and(|text| !holds(current, text))
-                        || current.is_some_and(Value::is_protected) != field.protected
-                })
-                .filter_map(|field| {
-                    let text = match &field.value {
-                        Some(text) => text.as_str(),
-                        None => tracked.fields.get(field.stored_name())?.get().as_str(),
-                    };
-                    Some((field, value_of(text, field.protected)))
-                })
-                .collect();
-            for (field, _) in &changed {
-                if let Some(original) = &field.original_name {
-                    tracked.fields.remove(original);
-                }
-            }
-            for (field, value) in changed {
-                tracked.fields.insert(field.name.clone(), value);
-            }
-            tracked.times.last_modification = Some(Times::now());
-        });
-
-        let history = entry.history.take().unwrap_or_default();
-        let mut items = history.get_entries().clone();
-        if !items.is_empty() {
-            items.rotate_left(1);
-        }
-        if let Some(max) = history_max
-            && items.len() > max
-        {
-            items.drain(..items.len() - max);
-        }
-        let mut rebuilt = History::default();
-        for item in items.into_iter().rev() {
-            rebuilt.add_entry(item);
-        }
-        entry.history = Some(rebuilt);
-
         Ok(())
+    }
+
+    fn write_fields(&self, tracked: &mut EntryTrack<'_>, primary: &SecretText) {
+        for (key, text) in [
+            (TITLE, &self.title),
+            (USERNAME, &self.username),
+            (URL, primary),
+            (NOTES, &self.notes),
+        ] {
+            if !holds(tracked.fields.get(key), text) {
+                let protected = tracked.fields.get(key).is_some_and(Value::is_protected);
+                tracked.fields.insert(key.into(), value_of(text, protected));
+            }
+        }
+        let password = tracked.fields.get(PASSWORD);
+        let protected = password.is_some_and(Value::is_protected);
+        let replacement = match (&self.password, password) {
+            (Some(text), current) if !holds(current, text) || !protected => {
+                Some(value_of(text, true))
+            }
+            (None, Some(current)) if !protected => Some(value_of(current.get(), true)),
+            _ => None,
+        };
+        if let Some(value) = replacement {
+            tracked.fields.insert(PASSWORD.into(), value);
+        }
+
+        for name in &self.removed_fields {
+            tracked.fields.remove(name);
+        }
+        let changed: Vec<(&RxFieldEdit, Value<String>)> = self
+            .custom_fields
+            .iter()
+            .filter(|field| {
+                let current = tracked.fields.get(&field.name);
+                field.original_name.as_deref() != Some(field.name.as_str())
+                    || field
+                        .value
+                        .as_ref()
+                        .is_some_and(|text| !holds(current, text))
+                    || current.is_some_and(Value::is_protected) != field.protected
+            })
+            .filter_map(|field| {
+                let text = match &field.value {
+                    Some(text) => text.as_str(),
+                    None => tracked.fields.get(field.stored_name())?.get().as_str(),
+                };
+                Some((field, value_of(text, field.protected)))
+            })
+            .collect();
+        for (field, _) in &changed {
+            if let Some(original) = &field.original_name {
+                tracked.fields.remove(original);
+            }
+        }
+        for (field, value) in changed {
+            tracked.fields.insert(field.name.clone(), value);
+        }
     }
 
     fn verify(&self, db: &Database) -> Result<(), EditError> {
@@ -327,7 +401,8 @@ impl RxEntryEdit {
         };
         check(TITLE, &self.title)?;
         check(USERNAME, &self.username)?;
-        check(URL, &self.url)?;
+        let (primary, urls) = split_urls(&self.url, self.additional_urls.as_deref());
+        check(URL, &primary)?;
         check(NOTES, &self.notes)?;
         if let Some(password) = &self.password {
             check(PASSWORD, password)?;
@@ -376,8 +451,60 @@ impl RxEntryEdit {
                 )));
             }
         }
-        Ok(())
+        self.verify_extras(db, &entry, urls.as_deref())
     }
+
+    fn verify_extras(
+        &self,
+        db: &Database,
+        entry: &Entry,
+        urls: Option<&[SecretText]>,
+    ) -> Result<(), EditError> {
+        let mismatch = |what: &str| Err(EditError::Mismatch(format!("{what} differs")));
+        if urls.is_some_and(|urls| !urls_match(entry, urls)) {
+            return mismatch("URL list");
+        }
+        if self.tags.as_ref().is_some_and(|tags| entry.tags != *tags) {
+            return mismatch("tags");
+        }
+        if self.expiry.is_some_and(|expiry| !expiry_matches(entry, &expiry)) {
+            return mismatch("expiry");
+        }
+        let otp_ok = match self.otp_link()? {
+            None => true,
+            Some(None) => !entry.fields.contains_key(OTP),
+            Some(Some(link)) => {
+                holds(entry.fields.get(OTP), &link)
+                    && entry.fields.get(OTP).is_some_and(Value::is_protected)
+            }
+        };
+        if !otp_ok {
+            return mismatch("OTP");
+        }
+        if self.icon.as_ref().is_some_and(|icon| !icon_matches(db, entry, icon)) {
+            return mismatch("icon");
+        }
+        attachments_match(db, self.id(), &self.removed_attachments, &self.added_attachments)
+            .map_err(EditError::Mismatch)
+    }
+}
+
+fn trim_history(entry: &mut EntryMut<'_>, history_max: Option<usize>) {
+    let history = entry.history.take().unwrap_or_default();
+    let mut items = history.get_entries().clone();
+    if !items.is_empty() {
+        items.rotate_left(1);
+    }
+    if let Some(max) = history_max
+        && items.len() > max
+    {
+        items.drain(..items.len() - max);
+    }
+    let mut rebuilt = History::default();
+    for item in items.into_iter().rev() {
+        rebuilt.add_entry(item);
+    }
+    entry.history = Some(rebuilt);
 }
 
 #[cfg(test)]

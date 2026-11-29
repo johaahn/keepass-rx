@@ -31,6 +31,7 @@ MainView {
     anchorToKeyboard: true
 
     property var entryEditor: null
+    property bool entryLoading: false
     property string draftUuid: ""
     signal sensitiveUiCleared()
     readonly property bool appActive: Qt.application.state === Qt.ApplicationActive
@@ -120,28 +121,12 @@ MainView {
         }
 
         function onSingleEntryReceived(entry) {
-            if (entry && entry.uuid === draftUuid) {
-                draftUuid = "";
-                Qt.callLater(() => adaptiveLayout.addPageToNextColumn(
-                    entriesPage,
-                    Qt.resolvedUrl("pages/SingleEntry.qml"),
-                    {
-                        entryUuid: entry.uuid,
-                        entryTitle: entry.title ? entry.title : "",
-                        entryUsername: entry.username ? entry.username : "",
-                        entryUrl: entry.url ? entry.url : "",
-                        entryNotes: entry.notes ? entry.notes : "",
-                        entryHasUsername: entry.hasUsername === true,
-                        entryHasPassword: entry.hasPassword === true,
-                        entryHasUrl: entry.hasUrl === true,
-                        entryHasNotes: entry.hasNotes === true,
-                        entryCustomFields: entry.customFields ? entry.customFields : null,
-                        entryHasTotp: entry.hasTotp === true,
-                        entryEntropy: entry.entropy !== undefined ? entry.entropy : null,
-                        entryEntropyQuality: entry.entropyQuality ? entry.entropyQuality : "",
-                        editRequested: true
-                    }
-                ));
+            if (entry && entry.uuid) {
+                const editRequested = entry.uuid === draftUuid;
+                if (editRequested) {
+                    draftUuid = "";
+                }
+                showEntry(entry, editRequested);
             }
         }
 
@@ -192,6 +177,38 @@ MainView {
         reload();
     }
 
+    function showEntry(entry, editRequested) {
+        if (entryLoading && !editRequested) {
+            return;
+        }
+        const incubator = adaptiveLayout.addPageToNextColumn(
+            entriesPage,
+            Qt.resolvedUrl("pages/SingleEntry.qml"),
+            {
+                entryUuid: entry.uuid,
+                entryTitle: entry.title ? entry.title : "",
+                entryUsername: entry.username ? entry.username : "",
+                entryPassword: entry.password ? entry.password : "",
+                entryUrl: entry.url ? entry.url : "",
+                entryAdditionalUrls: entry.additionalUrls || [],
+                entryNotes: entry.notes ? entry.notes : "",
+                entryHasUsername: entry.hasUsername === true,
+                entryHasPassword: entry.hasPassword === true,
+                entryHasUrl: entry.hasUrl === true,
+                entryHasNotes: entry.hasNotes === true,
+                entryCustomFields: entry.customFields ? entry.customFields : null,
+                entryHasTotp: entry.hasTotp === true,
+                entryEntropy: entry.entropy !== undefined ? entry.entropy : null,
+                entryEntropyQuality: entry.entropyQuality ? entry.entropyQuality : "",
+                editRequested: editRequested
+            }
+        );
+        if (incubator) {
+            entryLoading = true;
+            incubator.onStatusChanged = status => entryLoading = status === Component.Loading;
+        }
+    }
+
     function saveDraft() {
         if (entryEditor) {
             entryEditor.saveDraft();
@@ -202,6 +219,7 @@ MainView {
         clearClipboardTimer.stop();
         keepassrx.clearClipboard();
         toast.hide();
+        entryLoading = false;
         draftUuid = "";
         if (entryEditor) {
             entryEditor.clearValues();
@@ -283,8 +301,16 @@ MainView {
                     username: i18n.tr("Username"),
                     password: i18n.tr("Password"),
                     url: i18n.tr("URL"),
-                    notes: i18n.tr("Notes")
+                    notes: i18n.tr("Notes"),
+                    urls: i18n.tr("URLs"),
+                    tags: i18n.tr("Tags"),
+                    expiry: i18n.tr("Expiry"),
+                    otp: i18n.tr("Two-Factor Code"),
+                    icon: i18n.tr("Icon")
                 };
+                if (!custom && name.startsWith("attachment:")) {
+                    return i18n.tr("Attachment %1").arg(name.substring(11));
+                }
                 return custom ? name : labels[name];
             }
 
@@ -314,7 +340,7 @@ MainView {
                 }
             }
 
-            title: error ? i18n.tr("Keep unsaved changes?") : i18n.tr("Apply unsaved changes?")
+            title: error ? i18n.tr("Keep Unsaved Changes?") : i18n.tr("Apply Unsaved Changes?")
             text: error
                 ? i18n.tr("Your unsaved changes could not be read: %1. Do you want to keep them and try again later, or discard them?").arg(error)
                 : i18n.tr("KeePassRX closed before your changes to %1 were saved. Do you want to apply them now?").arg(entryTitle)

@@ -16,6 +16,12 @@ Page {
         if (name === "username") return Tr.tr("Username");
         if (name === "password") return Tr.tr("Password");
         if (name === "url") return Tr.tr("URL");
+        if (name === "urls") return Tr.tr("URLs");
+        if (name === "tags") return Tr.tr("Tags");
+        if (name === "expiry") return Tr.tr("Expiry");
+        if (name === "otp") return Tr.tr("Two-factor code");
+        if (name === "icon") return Tr.tr("Icon");
+        if (name.indexOf("attachment:") === 0) return Tr.tr("Attachment %1").arg(name.substring(11));
         return Tr.tr("Notes");
     }
 

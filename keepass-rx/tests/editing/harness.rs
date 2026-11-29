@@ -231,6 +231,7 @@ pub fn unchanged_edit(db: &Database, uuid: Uuid) -> RxEntryEdit {
         notes: text("Notes"),
         custom_fields,
         removed_fields: vec![],
+        ..Default::default()
     }
 }
 

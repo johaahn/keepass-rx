@@ -19,6 +19,7 @@ Page {
     property string entryTitle
     property string entryUsername: ""
     property string entryUrl: ""
+    property var entryAdditionalUrls: []
     property string entryNotes: ""
     property bool entryHasUsername: false
     property bool entryHasPassword: false
@@ -29,6 +30,10 @@ Page {
     property var entryCustomFields: null
     property string entryIconUrl: ""
     property bool openEditor: false
+
+    function openEditorPage() {
+        pageStack.push(Qt.resolvedUrl("EditEntryPage.qml"), { entryUuid: entryUuid });
+    }
 
     function hasEntropy() {
         return entryHasPassword && entryEntropy !== undefined
@@ -45,7 +50,7 @@ Page {
     onStatusChanged: {
         if (status === PageStatus.Active && openEditor) {
             openEditor = false;
-            keepassrx.getEntryForEdit(entryUuid);
+            openEditorPage();
         }
         if (status === PageStatus.Active) {
             applicationWindow.coverEntryUuid = entryUuid;
@@ -139,6 +144,7 @@ Page {
             entryTitle = "";
             entryUsername = "";
             entryUrl = "";
+            entryAdditionalUrls = [];
             entryNotes = "";
             entryCustomFields = null;
             customFieldsModel.clear();
@@ -181,6 +187,7 @@ Page {
         entryTitle = entry.title ? entry.title : "";
         entryUsername = entry.username ? entry.username : "";
         entryUrl = entry.url ? entry.url : "";
+        entryAdditionalUrls = entry.additionalUrls ? entry.additionalUrls : [];
         entryNotes = entry.notes ? entry.notes : "";
         entryHasUsername = entry.hasUsername === true;
         entryHasPassword = entry.hasPassword === true;
@@ -218,12 +225,6 @@ Page {
     Connections {
         target: keepassrx
 
-        onEntryForEditReceived: {
-            if (entry && entry.uuid === entryPage.entryUuid) {
-                pageStack.push(Qt.resolvedUrl("EditEntryPage.qml"), { entry: entry });
-            }
-        }
-
         onEntrySaved: {
             if (entryUuid === entryPage.entryUuid) {
                 keepassrx.getSingleEntry(entryPage.entryUuid);
@@ -258,7 +259,7 @@ Page {
             MenuItem {
                 text: Tr.tr("Edit")
                 visible: keepassrx.canEdit
-                onClicked: keepassrx.getEntryForEdit(entryPage.entryUuid)
+                onClicked: entryPage.openEditorPage()
             }
         }
 
@@ -330,6 +331,21 @@ Page {
                 value: entryNotes.length > 0 ? entryNotes : notesRevealed
                 onToggle: entryPage.revealOrHide("Notes", notesRevealed.length > 0)
                 onCopy: entryPage.copyField("Notes")
+            }
+
+            SectionHeader {
+                text: Tr.tr("Additional URLs")
+                visible: entryPage.entryAdditionalUrls.length > 0
+            }
+
+            Repeater {
+                model: entryPage.entryAdditionalUrls
+
+                DetailField {
+                    label: Tr.tr("URL %1").arg(index + 2)
+                    value: modelData.value ? modelData.value : Tr.tr("Hidden")
+                    onCopy: keepassrx.copyFieldValue(entryUuid, modelData.key)
+                }
             }
 
             SectionHeader {

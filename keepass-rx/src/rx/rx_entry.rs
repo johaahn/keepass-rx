@@ -1,7 +1,10 @@
 use crate::crypto::{EncryptedValue, MasterKey};
 
 use super::entropy::calculate_entropy;
-use super::icons::RxIcon;
+use super::icons::{RxIcon, image_data_url};
+use super::rx_edit_urls::ordered_url_keys;
+use super::rx_otp::is_steam_link;
+use chrono::NaiveDateTime;
 use anyhow::{Result, anyhow};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use humanize_duration::Truncate;
@@ -105,6 +108,9 @@ pub struct RxEntry {
     pub(super) url: Option<RxValue>,
     pub(super) raw_otp_value: Option<RxValue>,
     pub(super) is_expired: bool,
+    pub(super) additional_urls: Vec<(String, RxValue)>,
+    #[zeroize(skip)]
+    pub(super) expiry: (bool, NaiveDateTime),
 
     #[zeroize(skip)]
     pub icon: RxIcon,
@@ -164,6 +170,10 @@ impl RxEntry {
         let notes = extract_value(&master_key, &mut entry, "Notes");
         let url = extract_value(&master_key, &mut entry, "URL");
         let raw_otp_value = extract_value(&master_key, &mut entry, "otp");
+        let additional_urls = ordered_url_keys(entry.fields.keys())
+            .into_iter()
+            .filter_map(|key| Some((key.clone(), extract_value(&master_key, &mut entry, &key)?)))
+            .collect();
 
         // Template: Extract the _etm_template_uuid field, which
         // points to a template DB entry.
@@ -175,12 +185,15 @@ impl RxEntry {
 
         // Icon: Can either be the custom one (provided), or the
         // built-in one, or nothing.
-        let rx_icon = match entry.icon() {
-            Some(Icon::BuiltIn(id)) => RxIcon::Builtin(*id),
-            Some(Icon::Custom(_)) => entry
+        let rx_icon = match entry.icon().cloned() {
+            Some(Icon::BuiltIn(id)) => RxIcon::Builtin(id),
+            Some(Icon::Custom(id)) => entry
                 .custom_icon_mut()
                 .as_ref()
-                .map(|icon| RxIcon::Image(icon.data.clone()))
+                .map(|icon| RxIcon::Image {
+                    uuid: id.uuid(),
+                    data: icon.data.clone(),
+                })
                 .unwrap_or(RxIcon::None),
             _ => RxIcon::None,
         };
@@ -216,6 +229,8 @@ impl RxEntry {
             url: url,
             raw_otp_value: raw_otp_value,
             is_expired,
+            additional_urls,
+            expiry: (entry.times.expires == Some(true), entry.times.expiry),
             icon: rx_icon,
             icon_data_url: OnceCell::new(),
             tags: mem::take(&mut entry.tags),
@@ -251,6 +266,16 @@ impl RxEntry {
         self.notes
             .as_ref()
             .map(|n| RxValueKeyRef::new(n, &self.master_key))
+    }
+
+    pub fn additional_urls(&self) -> impl Iterator<Item = (&str, RxValueKeyRef<'_>)> {
+        self.additional_urls
+            .iter()
+            .map(|(key, value)| (key.as_str(), RxValueKeyRef::new(value, &self.master_key)))
+    }
+
+    fn additional_url(&self, name: &str) -> Option<RxValueKeyRef<'_>> {
+        self.additional_urls().find(|(key, _)| *key == name).map(|(_, value)| value)
     }
 
     pub fn tags(&self) -> &[String] {
@@ -293,6 +318,7 @@ impl RxEntry {
                         true => Some(RxValueKeyRef::new(value, &self.master_key)),
                         false => None,
                     })
+                    .or_else(|| self.additional_url(name))
             }
         }
     }
@@ -339,7 +365,7 @@ impl RxEntry {
     }
 
     pub fn has_steam_otp(&self) -> bool {
-        expose!(&self.master_key, self.raw_otp_value).starts_with("otpauth://totp/Steam:")
+        is_steam_link(&expose!(&self.master_key, self.raw_otp_value))
     }
 
     pub fn steam_otp_digits(&self) -> Result<String> {
@@ -390,17 +416,9 @@ impl RxEntry {
     }
 
     pub fn icon_data_url(&self) -> Option<&str> {
-        if let RxIcon::Image(ref data) = self.icon {
+        if let RxIcon::Image { ref data, .. } = self.icon {
             self.icon_data_url
-                .get_or_init(|| {
-                    infer::get(data).map(|k| {
-                        format!(
-                            "data:{};base64,{}",
-                            k.mime_type(),
-                            BASE64_STANDARD.encode(data)
-                        )
-                    })
-                })
+                .get_or_init(|| image_data_url(data))
                 .as_deref()
         } else {
             None

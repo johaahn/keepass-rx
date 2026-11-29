@@ -23,6 +23,7 @@ use crate::crypto::locking::SecretText;
 
 use super::ZeroableDatabase;
 use super::rx_edit::{RxEdit, RxEntryEdit, RxFieldEdit};
+use super::rx_edit_files::RxIconEdit;
 use super::rx_edit_values::{EditValue, EditValues};
 use super::save::{RxSourceFile, SaveError, SaveHooks, SaveOutcome, save_database};
 
@@ -224,7 +225,88 @@ impl StagedEdit {
             custom: true,
             kind: ChangeKind::Deleted,
         });
-        fields.chain(custom_fields).chain(removed).collect()
+        fields
+            .chain(custom_fields)
+            .chain(removed)
+            .chain(self.extra_changes())
+            .collect()
+    }
+
+    fn base_text(&self, key: &str) -> &str {
+        self.base.get(key).map_or("", |value| value.as_str())
+    }
+
+    fn base_urls(&self) -> Vec<&str> {
+        (0..)
+            .map_while(|index| self.base.get(&format!("urls.{index}")))
+            .map(|url| url.as_str())
+            .collect()
+    }
+
+    fn extra_changes(&self) -> Vec<StagedChange> {
+        let edit = &self.edit;
+        let change = |name: &str, kind: ChangeKind| StagedChange {
+            name: name.to_string(),
+            custom: false,
+            kind,
+        };
+        let mut changes = Vec::new();
+        if let Some(urls) = &edit.additional_urls {
+            let edited: Vec<&str> = std::iter::once(&edit.url)
+                .chain(urls)
+                .map(|url| url.as_str())
+                .collect();
+            if edited != self.base_urls() {
+                changes.push(change("urls", ChangeKind::Modified));
+            }
+        }
+        if let Some(tags) = &edit.tags
+            && tags.join(", ") != self.base_text("tags")
+        {
+            changes.push(change("tags", ChangeKind::Modified));
+        }
+        if let Some(expiry) = &edit.expiry {
+            let base_time = chrono::DateTime::parse_from_rfc3339(self.base_text("expiryTime"))
+                .map(|time| time.timestamp())
+                .ok();
+            let expires = self.base_text("expires") == "true";
+            if expires != expiry.expires || (expiry.expires && base_time != Some(expiry.time)) {
+                changes.push(change("expiry", ChangeKind::Modified));
+            }
+        }
+        if let Some(otp) = &edit.otp {
+            let present = self.base_text("otp.present") == "true";
+            match (present, otp.remove) {
+                (true, true) => changes.push(change("otp", ChangeKind::Deleted)),
+                (false, false) => changes.push(change("otp", ChangeKind::Added)),
+                (true, false) => changes.push(change("otp", ChangeKind::Modified)),
+                (false, true) => {}
+            }
+        }
+        if let Some(icon) = &edit.icon {
+            let base = (self.base_text("icon.kind"), self.base_text("icon.id"));
+            let same = match icon {
+                RxIconEdit::Builtin(id) => base == ("builtin", id.to_string().as_str()),
+                RxIconEdit::Existing(uuid) => base == ("custom", uuid.to_string().as_str()),
+                RxIconEdit::New(_) => false,
+            };
+            if !same {
+                changes.push(change("icon", ChangeKind::Modified));
+            }
+        }
+        let attachment = |name: &str, kind| change(&format!("attachment:{name}"), kind);
+        changes.extend(
+            edit.added_attachments
+                .iter()
+                .map(|added| attachment(&added.name, ChangeKind::Added)),
+        );
+        changes.extend(
+            edit.removed_attachments
+                .iter()
+                .filter(|name| !edit.added_attachments.iter().any(|a| &a.name == *name))
+                .map(|name| attachment(name, ChangeKind::Deleted)),
+        );
+        changes
     }
 
     fn base_custom_field(&self, name: &str) -> Option<(&str, &str)> {

@@ -107,6 +107,11 @@ pub struct RxListItem {
     pub(super) hasTOTP: qt_property!(bool; NOTIFY itemChanged),
 
     itemChanged: qt_signal!(),
+    refresh: qt_method!(
+        fn refresh(&mut self) {
+            self.reinit();
+        }
+    ),
     pending_change: bool,
 }
 

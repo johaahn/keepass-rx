@@ -1,7 +1,7 @@
 use crate::harness::*;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use keepass::db::EntryId;
-use keepassrx::rx::RxEdit;
+use keepassrx::rx::{RxAttachmentAdd, RxEdit, RxOtpEdit};
 use keepassrx::rx::staged::{StagedEdit, open_staging_key, staging_key_path, write_staged};
 use std::io::Write;
 use std::path::Path;
@@ -118,4 +118,41 @@ fn keepassxc_opens_the_staging_key() {
         "{csv}"
     );
     assert!(!csv.contains("staged-pass"), "{csv}");
+}
+
+#[test]
+fn keepassxc_reads_urls_tags_two_factor_and_attachments() {
+    if !cli_available() {
+        return;
+    }
+    let vault = TestVault::from_fixture(V4_40);
+    let raw = vault.reopen_raw();
+    let uuid = entry_uuid(&raw, ENTRY);
+    let mut edit = unchanged_edit(&raw, uuid);
+    edit.url = s("https://one.example");
+    edit.additional_urls = Some(vec![s("https://two.example"), s("https://three.example")]);
+    edit.tags = Some(vec!["work".into(), "mail".into()]);
+    let mut otp = RxOtpEdit::new("Example", "user");
+    otp.secret = s("JBSWY3DPEHPK3PXP");
+    edit.otp = Some(otp);
+    edit.added_attachments = vec![RxAttachmentAdd {
+        name: "new.bin".into(),
+        data: Some(secstr::SecStr::new(vec![0, 1, 2, 255])),
+    }];
+    vault.save_now(&RxEdit::UpdateEntry(edit));
+
+    let db = vault.path();
+    assert_eq!(show(&db, "URL"), "https://one.example");
+    assert_eq!(show(&db, "KP2A_URL"), "https://two.example");
+    assert_eq!(show(&db, "KP2A_URL_1"), "https://three.example");
+    let summary = run(&["show", "--all"], &db);
+    assert!(summary.contains("work") && summary.contains("mail"), "{summary}");
+    let code = run(&["show", "-t"], &db);
+    assert_eq!(code.len(), 6, "{code}");
+    assert!(code.bytes().all(|b| b.is_ascii_digit()), "{code}");
+
+    let out = vault.path().with_file_name("exported.bin");
+    let out_text = out.to_string_lossy().to_string();
+    cli(&["attachment-export"], &db, &[ENTRY, "new.bin", &out_text]);
+    assert_eq!(std::fs::read(&out).expect("exported"), vec![0, 1, 2, 255]);
 }

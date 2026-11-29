@@ -93,6 +93,17 @@ impl From<&RxEntry> for QVariantMap {
             );
         }
 
+        let additional_urls: QVariantList = value
+            .additional_urls()
+            .map(|(key, url)| {
+                let mut item = QVariantMap::default();
+                let shown = (!url.is_hidden_by_default()).then(|| url.value()).flatten();
+                item.insert("key".into(), QString::from(key).into());
+                item.insert("value".into(), QString::from(shown.as_deref().map_or("", |v| v.as_str())).into());
+                QVariant::from(item)
+            })
+            .collect();
+        map.insert("additionalUrls".to_string(), additional_urls.into());
         map.insert("iconPath".to_string(), icon_data_url.into());
         map.insert(
             "customFields".to_string(),

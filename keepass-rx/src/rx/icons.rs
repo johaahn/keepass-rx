@@ -1,8 +1,28 @@
 use base64::{Engine, prelude::BASE64_STANDARD};
 use infer;
+use uuid::Uuid;
 
 mod kpxc {
     include!(concat!(env!("OUT_DIR"), "/kpxc_icons.rs"));
+}
+
+pub fn builtin_icon_count() -> usize {
+    kpxc::FILES.len()
+}
+
+pub fn builtin_icon_files() -> impl Iterator<Item = &'static str> {
+    kpxc::FILES.iter().copied()
+}
+
+/// A `data:` URL for an image, when its type is known.
+pub fn image_data_url(data: &[u8]) -> Option<String> {
+    infer::get(data).map(|kind| {
+        format!(
+            "data:{};base64,{}",
+            kind.mime_type(),
+            BASE64_STANDARD.encode(data)
+        )
+    })
 }
 
 pub fn to_builtin_icon(icon_id: usize) -> Option<String> {
@@ -16,7 +36,7 @@ pub fn to_builtin_icon(icon_id: usize) -> Option<String> {
 #[derive(Default, Clone, Debug, Hash, Eq, PartialEq)]
 pub enum RxIcon {
     Builtin(usize),
-    Image(Vec<u8>),
+    Image { uuid: Uuid, data: Vec<u8> },
     #[default]
     None,
 }
@@ -34,13 +54,7 @@ impl RxIcon {
         match self {
             RxIcon::None => None,
             RxIcon::Builtin(id) => to_builtin_icon(*id),
-            RxIcon::Image(img_data) => infer::get(img_data).map(|k| {
-                format!(
-                    "data:{};base64,{}",
-                    k.mime_type(),
-                    BASE64_STANDARD.encode(img_data)
-                )
-            }),
+            RxIcon::Image { data, .. } => image_data_url(data),
         }
     }
 }

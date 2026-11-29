@@ -154,7 +154,8 @@ fn init_logging() -> Result<()> {
 #[cfg(feature = "gui")]
 fn load_gui() -> Result<()> {
     use crate::gui::qml::{
-        RxListItem, RxUiContainerStack, RxUiDatabase, RxUiEntry, RxUiLicenses,
+        RxListItem, RxUiContainerStack, RxUiDatabase, RxUiEntry, RxUiLicenses, RxUiTagList,
+        RxUiUrlList,
     };
     use crate::gui::utils::move_old_dirs_and_files;
 
@@ -165,6 +166,8 @@ fn load_gui() -> Result<()> {
     qml_register_type::<RxUiEntry>(c"keepassrx", 1, 0, c"RxUiEntry");
     qml_register_type::<RxUiLicenses>(c"keepassrx", 1, 0, c"RxUiLicenses");
     qml_register_type::<RxListItem>(c"keepassrx", 1, 0, c"RxListItem");
+    qml_register_type::<RxUiTagList>(c"keepassrx", 1, 0, c"RxUiTagList");
+    qml_register_type::<RxUiUrlList>(c"keepassrx", 1, 0, c"RxUiUrlList");
 
     #[cfg(not(feature = "sailfish"))]
     {

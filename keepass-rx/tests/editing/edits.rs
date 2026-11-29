@@ -1,6 +1,6 @@
 use crate::harness::*;
 use keepass::db::EntryId;
-use keepassrx::rx::{RxEdit, RxFieldEdit};
+use keepassrx::rx::{RxAttachmentAdd, RxEdit, RxExpiryEdit, RxFieldEdit};
 
 const TARGET: &str = "Full Entry";
 
@@ -165,4 +165,57 @@ fn ten_saves_in_a_row_grow_the_history_and_back_up_the_ninth_version() {
     let history = history_passwords(&after, uuid);
     assert_eq!(history.len(), (start + 10).min(max));
     assert_eq!(history.last().map(String::as_str), Some("pass-9"));
+}
+
+fn url_tag_and_file_edit(raw: &keepass::Database, uuid: uuid::Uuid) -> RxEdit {
+    let mut edit = unchanged_edit(raw, uuid);
+    edit.url = s("https://one.example");
+    edit.additional_urls = Some(vec![s("https://two.example")]);
+    edit.tags = Some(vec!["work".into()]);
+    edit.added_attachments = vec![RxAttachmentAdd {
+        name: "new.bin".into(),
+        data: Some(secstr::SecStr::new(vec![0, 1, 2, 255])),
+    }];
+    RxEdit::UpdateEntry(edit)
+}
+
+#[test]
+fn urls_tags_and_a_new_attachment_survive_a_reopen() {
+    let (vault, uuid) = full_entry();
+    let raw = vault.reopen_raw();
+    vault.save_now(&url_tag_and_file_edit(&raw, uuid));
+
+    let after = vault.reopen_raw();
+    let entry = after.entry(EntryId::from_uuid(uuid)).expect("entry");
+    assert_eq!(entry.get("URL"), Some("https://one.example"));
+    assert_eq!(entry.get("KP2A_URL"), Some("https://two.example"));
+    assert_eq!(entry.tags, vec!["work".to_string()]);
+    let file = entry.attachment_by_name("new.bin").expect("attachment");
+    assert_eq!(file.data.get().as_slice(), &[0, 1, 2, 255]);
+    assert!(entry.attachment_by_name("attach.txt").is_some());
+}
+
+#[test]
+fn an_edit_that_repeats_the_current_values_loses_nothing() {
+    let (vault, uuid) = full_entry();
+    let raw = vault.reopen_raw();
+    let entry = raw.entry(EntryId::from_uuid(uuid)).expect("entry");
+    let mut edit = unchanged_edit(&raw, uuid);
+    edit.additional_urls = Some(vec![]);
+    edit.tags = Some(entry.tags.clone());
+    edit.expiry = Some(RxExpiryEdit {
+        expires: entry.times.expires == Some(true),
+        time: entry.times.expiry.and_utc().timestamp(),
+    });
+    let before = vault.reopen_raw();
+    vault.save_now(&RxEdit::UpdateEntry(edit));
+    let after = vault.reopen_raw();
+    let entry = after.entry(EntryId::from_uuid(uuid)).expect("entry");
+    let old = before.entry(EntryId::from_uuid(uuid)).expect("entry");
+    assert_eq!(entry.tags, old.tags);
+    assert_eq!(entry.times.expires, old.times.expires);
+    assert_eq!(entry.times.expiry, old.times.expiry);
+    assert_eq!(entry.icon(), old.icon());
+    assert_eq!(after.num_attachments(), before.num_attachments());
+    assert_eq!(after.num_custom_icons(), before.num_custom_icons());
 }

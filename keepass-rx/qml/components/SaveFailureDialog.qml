@@ -7,7 +7,7 @@ Dialog {
     property string message
     property bool conflict
 
-    title: i18n.tr("Could not save entry")
+    title: i18n.tr("Could Not Save Entry")
     text: conflict
         ? i18n.tr("The database file changed on disk. Close and reopen the database, then edit again.")
         : message

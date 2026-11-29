@@ -6,10 +6,17 @@ pub mod open;
 mod rx_container;
 mod rx_db;
 mod rx_edit;
+mod rx_edit_extras;
+mod rx_edit_files;
+mod rx_edit_urls;
 mod rx_edit_values;
+mod rx_edit_values_extra;
 mod rx_entry;
 mod rx_group;
 mod rx_loader;
+mod rx_otp;
+mod rx_tag_rows;
+mod rx_url_rows;
 pub mod save;
 mod search;
 pub mod staged;
@@ -21,14 +28,21 @@ mod rx_gui_traits;
 pub use rx_container::*;
 pub use rx_db::*;
 pub use rx_edit::*;
+pub use rx_edit_extras::{RxExpiryEdit, parse_tags};
+pub use rx_edit_files::{EditFiles, RxAttachmentAdd, RxIconEdit};
 pub use rx_edit_values::*;
+pub use rx_edit_values_extra::{file_facts, insert_icon_choices, otp_preview};
 pub use rx_entry::*;
 pub use rx_group::*;
 #[cfg(feature = "gui")]
 pub use rx_gui_traits::{edit_values_from_map, edit_values_to_map};
+pub use rx_otp::{RxOtpAlgorithm, RxOtpEdit, RxOtpKind, otp_code};
+pub use rx_tag_rows::{TagRows, known_tags};
+pub use rx_url_rows::UrlRows;
 pub use save::{
     NoHooks, RxDbFormat, RxSourceFile, SaveError, SaveHooks, SaveOutcome, SaveStep,
     save_database,
 };
+pub use icons::image_data_url;
 pub use search::RxSearchType;
 pub use zeroable_db::ZeroableDatabase;

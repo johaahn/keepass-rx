@@ -10,7 +10,7 @@ ListItem {
 
     ListItemLayout {
         id: notesLayout
-        title.text: notesItem.modified ? i18n.tr("Notes (modified)") : i18n.tr("Notes")
+        title.text: notesItem.modified ? i18n.tr("Notes (Modified)") : i18n.tr("Notes")
         title.color: notesItem.modified ? theme.palette.normal.activity : theme.palette.normal.backgroundText
         subtitle.text: notesItem.notesText.length > 0 ? notesItem.notesText : i18n.tr("No notes")
         subtitle.maximumLineCount: 3

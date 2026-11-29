@@ -10,29 +10,29 @@ Dialog {
     acceptDestination: Qt.resolvedUrl("SavingPage.qml")
     acceptDestinationProperties: { "editor": editPage }
 
+    canAccept: entry !== null && !cleared
+
+    property string entryUuid
     property var entry: null
     property var readOnlyFields: []
     property bool saveRequested: false
     property bool draftSaved: false
     property bool cleared: false
-    property string titleText: entry ? entry.title : ""
-    property string usernameText: entry ? entry.username : ""
-    property string passwordText: entry ? entry.password : ""
-    property string urlText: entry ? entry.url : ""
-    property string notesText: entry ? entry.notes : ""
+    property string titleText: ""
+    property string usernameText: ""
+    property string passwordText: ""
+    property string notesText: ""
     property int pendingRow: -1
     property var savingPage: null
     property bool codeRejected: false
     property bool codeFallback: false
     readonly property bool notesModified: entry !== null && notesText !== entry.notes
 
-    function loadFields() {
-        if (!entry || !entry.customFields) {
-            return;
-        }
+    function load(received) {
         var fields = [];
-        for (var i = 0; i < entry.customFields.length; i++) {
-            var f = entry.customFields[i];
+        var customFields = received.customFields ? received.customFields : [];
+        for (var i = 0; i < customFields.length; i++) {
+            var f = customFields[i];
             if (f.editable) {
                 fieldsModel.append({
                     originalName: f.originalName !== undefined ? f.originalName : f.name,
@@ -46,10 +46,15 @@ Dialog {
             }
         }
         readOnlyFields = fields;
-        var removed = entry.removedFields ? entry.removedFields : [];
+        var removed = received.removedFields ? received.removedFields : [];
         for (var j = 0; j < removed.length; j++) {
             removedModel.append({ fieldName: removed[j] });
         }
+        titleText = received.title;
+        usernameText = received.username;
+        passwordText = received.password;
+        notesText = received.notes;
+        entry = received;
     }
 
     function collectValues() {
@@ -67,15 +72,14 @@ Dialog {
         for (var j = 0; j < removedModel.count; j++) {
             removed.push(removedModel.get(j).fieldName);
         }
-        return {
+        return extras.collect({
             title: titleText,
             username: usernameText,
             password: passwordText,
-            url: urlText,
             notes: notesText,
             customFields: custom,
             removedFields: removed
-        };
+        });
     }
 
     function clearValues() {
@@ -83,12 +87,14 @@ Dialog {
         titleText = "";
         usernameText = "";
         passwordText = "";
-        urlText = "";
+        extras.clear();
         notesText = "";
         fieldsModel.clear();
         removedModel.clear();
         readOnlyFields = [];
-        entry = { uuid: entry.uuid };
+        if (entry) {
+            entry = { uuid: entryUuid };
+        }
     }
 
     function showProblems(problems) {
@@ -96,8 +102,12 @@ Dialog {
             fieldsModel.setProperty(i, "nameError", "");
         }
 
+        var others = extras.showProblems(problems);
         var first = -1;
         for (var j = 0; j < problems.length; j++) {
+            if (problems[j].part !== "name") {
+                continue;
+            }
             fieldsModel.setProperty(problems[j].index, "nameError", problems[j].message);
             if (first === -1 || problems[j].index < first) {
                 first = problems[j].index;
@@ -106,6 +116,8 @@ Dialog {
 
         if (first !== -1) {
             scrollToRow(first);
+        } else if (others) {
+            mainSection.expanded = true;
         }
     }
 
@@ -182,24 +194,24 @@ Dialog {
     }
 
     function saveDraft() {
-        if (cleared) {
+        if (cleared || !entry) {
             return;
         }
         draftSaved = true;
-        keepassrx.saveDraft(entry.uuid, collectValues());
+        keepassrx.saveDraft(entryUuid, collectValues());
     }
 
     function submit(credential) {
-        if (cleared) {
+        if (cleared || !entry) {
             return;
         }
         saveRequested = true;
-        keepassrx.saveEntry(entry.uuid, collectValues(), credential);
+        keepassrx.saveEntry(entryUuid, collectValues(), credential);
     }
 
     Component.onCompleted: {
-        loadFields();
         applicationWindow.entryEditor = editPage;
+        keepassrx.getEntryForEdit(entryUuid);
     }
 
     Component.onDestruction: {
@@ -207,8 +219,13 @@ Dialog {
             applicationWindow.entryEditor = null;
         }
         if (!draftSaved && entry) {
-            keepassrx.discardDraft(entry.uuid);
+            keepassrx.discardDraft(entryUuid);
         }
+    }
+
+    EntryEditState {
+        id: extras
+        entry: editPage.entry
     }
 
     ListModel { id: fieldsModel }
@@ -217,8 +234,21 @@ Dialog {
     Connections {
         target: keepassrx
 
+        onEntryForEditReceived: {
+            if (!editPage.entry && !editPage.cleared && entry.uuid === editPage.entryUuid) {
+                editPage.load(entry);
+            }
+        }
+
+        onErrorReceived: {
+            if (!editPage.entry) {
+                pageStack.completeAnimation();
+                pageStack.pop();
+            }
+        }
+
         onEntrySaved: {
-            if (entryUuid !== editPage.entry.uuid || !editPage.saveRequested) {
+            if (entryUuid !== editPage.entryUuid || !editPage.saveRequested) {
                 return;
             }
             editPage.saveRequested = false;
@@ -289,10 +319,20 @@ Dialog {
             ExpandingSection {
                 id: mainSection
                 title: Tr.tr("Main")
-                expanded: true
+                visible: editPage.entry !== null
+                expanded: editPage.entry !== null
 
+                content.asynchronous: true
                 content.sourceComponent: Column {
                     width: mainSection.width
+
+                    EditSummaryItem {
+                        width: parent.width
+                        label: Tr.tr("Icon")
+                        value: Tr.tr("Choose a built-in icon or import an image")
+                        iconSource: extras.iconSource(extras.icon)
+                        onClicked: pageStack.push(Qt.resolvedUrl("EditIconPage.qml"), { editor: extras })
+                    }
 
                     TextField {
                         id: titleField
@@ -324,20 +364,23 @@ Dialog {
                         placeholderText: Tr.tr("Password")
                         text: editPage.passwordText
                         onTextChanged: editPage.passwordText = text
-                        EnterKey.iconSource: "image://theme/icon-m-enter-next"
-                        EnterKey.onClicked: urlField.focus = true
-                    }
-
-                    TextField {
-                        id: urlField
-                        width: parent.width
-                        label: Tr.tr("URL")
-                        placeholderText: Tr.tr("URL")
-                        text: editPage.urlText
-                        onTextChanged: editPage.urlText = text
-                        inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoPredictiveText
                         EnterKey.iconSource: "image://theme/icon-m-enter-close"
                         EnterKey.onClicked: focus = false
+                    }
+
+                    EntryEditTags {
+                        width: parent.width
+                        tagList: extras.tagList
+                    }
+
+                    EntryEditExpiry {
+                        width: parent.width
+                        editor: extras
+                    }
+
+                    EntryEditRows {
+                        width: parent.width
+                        editor: extras
                     }
 
                     NotesSummaryItem {
@@ -352,6 +395,7 @@ Dialog {
             ExpandingSection {
                 id: customSection
                 title: Tr.tr("Custom fields")
+                visible: mainSection.content.status === Loader.Ready
 
                 content.sourceComponent: Column {
                     width: customSection.width
@@ -478,6 +522,10 @@ Dialog {
                 }
             }
         }
+    }
+
+    PageBusyIndicator {
+        running: !editPage.cleared && mainSection.content.status !== Loader.Ready
     }
 
     SavingOverlay {

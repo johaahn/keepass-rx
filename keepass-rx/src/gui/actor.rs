@@ -40,10 +40,10 @@ use crate::rx::virtual_hierarchy::{
 use crate::{
     gui::{RxViewMode, utils::imported_databases_path},
     rx::{
-        RxDatabase, RxDbFormat, RxEdit, RxEntryEdit, RxFieldName, RxSourceFile, SaveError,
-        SaveOutcome, ZeroableDatabase,
+        EditValue, RxDatabase, RxDbFormat, RxEdit, RxEntryEdit, RxFieldName, RxSourceFile,
+        SaveError, SaveOutcome, ZeroableDatabase,
         closing::{APP_CLOSING, StopWhenClosing},
-        edit_values_to_map,
+        edit_values_to_map, insert_icon_choices, known_tags,
         open::{build_rx_database, read_database},
         staged::{
             EntrySnapshot, StageError, StagedEdit, Staging, StagingKey, next_staging_key_path,
@@ -587,6 +587,10 @@ impl GetEntries {
 
 #[derive(Message)]
 #[rtype(result = "()")]
+pub struct GetIconChoices;
+
+#[derive(Message)]
+#[rtype(result = "()")]
 pub struct GetEntryForEdit {
     pub entry_uuid: Uuid,
 }
@@ -904,6 +908,7 @@ impl Handler<CloseDatabase> for KeepassRxActor {
 
                 match result {
                     Ok(_) => {
+                        gui.clear_edit_files();
                         gui.databaseOpen = false;
                         gui.canEdit = false;
                         gui.canEditChanged();
@@ -1037,16 +1042,36 @@ impl Handler<GetEntryForEdit> for KeepassRxActor {
             .take_if(|edit| edit.uuid == msg.entry_uuid);
         self.with_db(|gui, db| match db.get_entry(msg.entry_uuid) {
             Some(entry) => {
-                let values = entry.edit_values();
-                let values = match &draft {
-                    Some(draft) => draft.values_over(values),
-                    None => values,
-                };
+                let mut values = entry.edit_values();
+                if let Some(draft) = &draft {
+                    insert_icon_choices(
+                        &mut values,
+                        db.all_entries_iter().map(|entry| entry.as_ref()),
+                    );
+                    values = draft.values_over(values);
+                }
+                let known = known_tags(db.all_entries_iter().map(|entry| entry.as_ref()));
+                let known = known.into_iter().map(EditValue::text).collect();
+                values.insert("knownTags".into(), EditValue::List(known));
                 gui.entryForEditReceived(edit_values_to_map(&values))
             }
             None => gui.errorReceived(format!("Entry {} not found", msg.entry_uuid)),
         });
         self.open_draft = draft;
+    }
+}
+
+impl Handler<GetIconChoices> for KeepassRxActor {
+    type Result = ();
+    fn handle(&mut self, _: GetIconChoices, _: &mut Self::Context) -> Self::Result {
+        self.with_db(|gui, db| {
+            let mut choices = HashMap::new();
+            insert_icon_choices(
+                &mut choices,
+                db.all_entries_iter().map(|entry| entry.as_ref()),
+            );
+            gui.iconChoicesReceived(edit_values_to_map(&choices));
+        });
     }
 }
 
@@ -1380,6 +1405,7 @@ impl KeepassRxActor {
                 if let Some(name) = conflict_name {
                     gui.borrow().entrySavedWithConflictCopy(name);
                 }
+                gui.borrow().clear_edit_files();
                 gui.borrow().entrySaved(QString::from(uuid.to_string()));
             }
             Err(err) => {

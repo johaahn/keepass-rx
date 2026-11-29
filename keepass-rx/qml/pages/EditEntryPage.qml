@@ -1,20 +1,23 @@
 import QtQuick 2.12
-import QtQuick.Layouts 1.3
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
-import Lomiri.Components.ListItems 1.3 as ListItems
 import keepassrx 1.0
 
 import "../components"
 
 Page {
     id: editEntryPage
-    property var entry
+    property string entryUuid
+    property var entry: null
+    property bool requested: false
     property bool saveRequested: false
     property bool draftSaved: false
     property bool cleared: false
-    property bool passwordShown: false
-    property string notesText: entry.notes
+    property string titleText: ""
+    property string usernameText: ""
+    property string passwordText: ""
+    property string notesText: ""
+    readonly property string savedNotes: entry && entry.notes || ""
     property int newFieldIndex: -1
     property var removedFields: []
     property var savingDialog: null
@@ -45,7 +48,7 @@ Page {
     }
 
     function showNewField() {
-        const field = fieldRepeater.itemAt(newFieldIndex);
+        const field = fieldsLoader.item ? fieldsLoader.item.rowAt(newFieldIndex) : null;
         if (!field) {
             return;
         }
@@ -67,28 +70,32 @@ Page {
             });
         }
 
-        return {
-            title: titleField.text,
-            username: usernameField.text,
-            password: passwordField.text,
-            url: urlField.text,
+        return extras.collect({
+            title: titleText,
+            username: usernameText,
+            password: passwordText,
             notes: notesText,
             customFields: customFields,
             removedFields: removedFields
-        };
+        });
     }
 
     function clearValues() {
         cleared = true;
-        titleField.text = "";
-        usernameField.text = "";
-        passwordField.text = "";
-        urlField.text = "";
+        for (const loader of [mainLoader, extrasLoader, fieldsLoader]) {
+            loader.source = "";
+        }
+        titleText = "";
+        usernameText = "";
+        passwordText = "";
+        extras.clear();
         notesText = "";
         editableFieldsModel.clear();
         readOnlyFieldsModel.clear();
         removedFields = [];
-        entry = { uuid: entry.uuid };
+        if (entry) {
+            entry = { uuid: entryUuid };
+        }
     }
 
     function showProblems(problems) {
@@ -96,8 +103,9 @@ Page {
             editableFieldsModel.setProperty(i, "nameError", "");
         }
 
+        const others = extras.showProblems(problems);
         let first = -1;
-        for (const problem of problems) {
+        for (const problem of problems.filter(problem => problem.part === "name")) {
             editableFieldsModel.setProperty(problem.index, "nameError", problem.message);
             if (first === -1 || problem.index < first) {
                 first = problem.index;
@@ -106,11 +114,13 @@ Page {
 
         if (first !== -1) {
             scrollToRow(first);
+        } else if (others) {
+            formFlickable.contentY = Math.max(0, extrasLoader.y + formColumn.y - units.gu(2));
         }
     }
 
     function scrollToRow(index) {
-        const row = fieldRepeater.itemAt(index);
+        const row = fieldsLoader.item ? fieldsLoader.item.rowAt(index) : null;
         if (!row) {
             return;
         }
@@ -142,19 +152,19 @@ Page {
     }
 
     function saveDraft() {
-        if (cleared) {
+        if (cleared || !entry) {
             return;
         }
         draftSaved = true;
-        keepassrx.saveDraft(entry.uuid, collectValues());
+        keepassrx.saveDraft(entryUuid, collectValues());
     }
 
     function submit(shortCode) {
-        if (cleared) {
+        if (cleared || !entry) {
             return;
         }
         saveRequested = true;
-        keepassrx.saveEntry(entry.uuid, collectValues(), shortCode);
+        keepassrx.saveEntry(entryUuid, collectValues(), shortCode);
     }
 
     function removeField(index) {
@@ -165,8 +175,8 @@ Page {
         editableFieldsModel.remove(index);
     }
 
-    Component.onCompleted: {
-        for (const field of entry.customFields || []) {
+    function load(received) {
+        for (const field of received.customFields || []) {
             if (field.editable) {
                 editableFieldsModel.append({
                     originalName: field.originalName ?? field.name,
@@ -183,8 +193,28 @@ Page {
                 });
             }
         }
-        removedFields = entry.removedFields || [];
+        removedFields = received.removedFields || [];
+        titleText = received.title;
+        usernameText = received.username;
+        passwordText = received.password;
+        notesText = received.notes;
+        entry = received;
+        mainLoader.setSource("../components/EntryEditMain.qml", {
+            page: editEntryPage,
+            editor: extras,
+            sideMargin: formColumn.x
+        });
+    }
+
+    Component.onCompleted: {
         root.entryEditor = editEntryPage;
+    }
+
+    onActiveChanged: {
+        if (active && !requested) {
+            requested = true;
+            keepassrx.getEntryForEdit(entryUuid);
+        }
     }
 
     Component.onDestruction: {
@@ -192,7 +222,7 @@ Page {
             root.entryEditor = null;
         }
         if (!draftSaved && entry) {
-            keepassrx.discardDraft(entry.uuid);
+            keepassrx.discardDraft(entryUuid);
         }
     }
 
@@ -214,14 +244,14 @@ Page {
                 name: "Save"
                 text: i18n.tr("Save")
                 iconName: "ok"
-                enabled: !keepassrx.saving
+                enabled: entry !== null && !keepassrx.saving
                 onTriggered: editEntryPage.save()
             },
             Action {
                 name: "AddField"
-                text: i18n.tr("Add field")
+                text: i18n.tr("Add Field")
                 iconName: "add"
-                enabled: !keepassrx.saving
+                enabled: entry !== null && !keepassrx.saving
                 onTriggered: editEntryPage.addField()
             }
         ]
@@ -229,6 +259,18 @@ Page {
 
     Connections {
         target: keepassrx
+
+        function onEntryForEditReceived(received) {
+            if (!entry && !cleared && received.uuid === entryUuid) {
+                load(received);
+            }
+        }
+
+        function onErrorReceived(error) {
+            if (!entry) {
+                pageStack.removePages(editEntryPage);
+            }
+        }
 
         function onSavingChanged() {
             if (keepassrx.saving) {
@@ -238,9 +280,9 @@ Page {
             }
         }
 
-        function onEntrySaved(entryUuid) {
+        function onEntrySaved(savedUuid) {
             closeSavingDialog();
-            if (saveRequested && entryUuid === entry.uuid) {
+            if (saveRequested && savedUuid === entryUuid) {
                 saveRequested = false;
                 pageStack.removePages(editEntryPage);
             }
@@ -282,6 +324,12 @@ Page {
         }
     }
 
+    EntryEditState {
+        id: extras
+        entry: editEntryPage.entry
+        page: editEntryPage
+    }
+
     ListModel {
         id: editableFieldsModel
     }
@@ -313,225 +361,39 @@ Page {
             width: parent.width - units.gu(4)
             spacing: units.gu(1)
 
-            Label {
-                text: i18n.tr("Title")
-            }
-
-            TextField {
-                id: titleField
+            Loader {
+                id: mainLoader
                 width: parent.width
-                text: entry.title
+                asynchronous: true
+                onLoaded: extrasLoader.setSource("../components/EntryEditExtras.qml", {
+                    editor: extras,
+                    sideMargin: formColumn.x
+                })
             }
 
-            Label {
-                text: i18n.tr("Username")
-            }
-
-            TextField {
-                id: usernameField
+            Loader {
+                id: extrasLoader
                 width: parent.width
-                text: entry.username
-                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                asynchronous: true
+                onLoaded: fieldsLoader.setSource("../components/EntryEditFields.qml", {
+                    page: editEntryPage,
+                    editableFields: editableFieldsModel,
+                    readOnlyFields: readOnlyFieldsModel,
+                    sideMargin: formColumn.x
+                })
             }
 
-            Label {
-                text: i18n.tr("Password")
-            }
-
-            TextField {
-                id: passwordField
+            Loader {
+                id: fieldsLoader
                 width: parent.width
-                text: entry.password
-                echoMode: passwordShown ? TextInput.Normal : TextInput.Password
-                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
-
-                secondaryItem: AbstractButton {
-                    height: passwordField.height
-                    width: height
-                    onClicked: passwordShown = !passwordShown
-
-                    Icon {
-                        anchors.centerIn: parent
-                        width: units.gu(2.5)
-                        height: width
-                        name: passwordShown ? "view-off" : "view-on"
-                    }
-                }
-            }
-
-            Label {
-                text: i18n.tr("URL")
-            }
-
-            TextField {
-                id: urlField
-                width: parent.width
-                text: entry.url
-                inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoPredictiveText
-            }
-
-            NotesListItem {
-                x: -formColumn.x
-                width: formFlickable.width
-                notesText: editEntryPage.notesText
-                modified: editEntryPage.notesText !== entry.notes
-                onClicked: pageStack.addPageToNextColumn(
-                    editEntryPage,
-                    Qt.resolvedUrl("EditNotesPage.qml"),
-                    { editor: editEntryPage }
-                )
-            }
-
-            Label {
-                text: i18n.tr("Other Fields")
-                textSize: Label.Large
-                visible: editableFieldsModel.count > 0 || readOnlyFieldsModel.count > 0
-            }
-
-            StyledItem {
-                width: parent.width
-                height: fieldsColumn.height
-                visible: editableFieldsModel.count > 0
-                activeFocusOnPress: false
-
-                Column {
-                    id: fieldsColumn
-                    width: parent.width
-                    spacing: units.gu(1)
-
-                    Repeater {
-                        id: fieldRepeater
-                        model: editableFieldsModel
-
-                        ListItem {
-                            id: fieldRow
-                            readonly property int fieldIndex: index
-                            width: parent.width
-                            height: fieldColumn.height
-                            divider.visible: false
-                            highlightColor: "transparent"
-                            leadingActions: ListItemActions {
-                                actions: [
-                                    Action {
-                                        iconName: "delete"
-                                        text: i18n.tr("Delete")
-                                        onTriggered: removeField(fieldRow.fieldIndex)
-                                    }
-                                ]
-                            }
-
-                            function focusName() {
-                                nameInput.forceActiveFocus();
-                            }
-
-                            Column {
-                                id: fieldColumn
-                                width: parent.width
-                                spacing: units.gu(1)
-
-                                Column {
-                                    width: parent.width
-
-                                    RowLayout {
-                                        width: parent.width
-                                        height: units.gu(4)
-
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: i18n.tr("Custom Field %1").arg(index + 1)
-                                            elide: Text.ElideRight
-                                        }
-
-                                        AbstractButton {
-                                            implicitWidth: protectedLabel.implicitWidth
-                                            Layout.fillHeight: true
-                                            onClicked: protectedBox.trigger()
-
-                                            Label {
-                                                id: protectedLabel
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                text: i18n.tr("Protected")
-                                            }
-                                        }
-
-                                        CheckBox {
-                                            id: protectedBox
-                                            checked: fieldProtected
-                                            onCheckedChanged: fieldProtected = checked
-                                        }
-                                    }
-
-                                    ListItems.ThinDivider {}
-                                }
-
-                                TextField {
-                                    id: nameInput
-                                    width: parent.width
-                                    placeholderText: i18n.tr("Field name")
-                                    text: fieldName
-                                    errorHighlight: nameError !== ""
-                                    onTextChanged: {
-                                        fieldName = text;
-                                        nameError = "";
-                                    }
-                                }
-
-                                Label {
-                                    width: parent.width
-                                    visible: nameError !== ""
-                                    text: nameError
-                                    color: theme.palette.normal.negative
-                                    wrapMode: Text.WordWrap
-                                }
-
-                                TextField {
-                                    id: valueInput
-                                    width: parent.width
-                                    placeholderText: i18n.tr("Field value")
-                                    text: fieldValue
-                                    echoMode: fieldProtected && !valueShown ? TextInput.Password : TextInput.Normal
-                                    inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
-                                    onTextChanged: fieldValue = text
-
-                                    secondaryItem: AbstractButton {
-                                        visible: fieldProtected
-                                        height: valueInput.height
-                                        width: fieldProtected ? height : 0
-                                        onClicked: valueShown = !valueShown
-
-                                        Icon {
-                                            anchors.centerIn: parent
-                                            width: units.gu(2.5)
-                                            height: width
-                                            name: valueShown ? "view-off" : "view-on"
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Repeater {
-                model: readOnlyFieldsModel
-
-                Column {
-                    width: parent.width
-
-                    Label {
-                        text: fieldName
-                        color: theme.palette.normal.backgroundSecondaryText
-                    }
-
-                    Label {
-                        width: parent.width
-                        text: fieldValue
-                        wrapMode: Text.WordWrap
-                    }
-                }
+                asynchronous: true
             }
         }
+    }
+
+    ActivityIndicator {
+        anchors.centerIn: parent
+        running: !cleared && mainLoader.status !== Loader.Ready
     }
 
     Component {

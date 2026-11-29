@@ -28,6 +28,15 @@ ListItem {
         app: AppState
     }
 
+    Connections {
+        target: keepassrx
+        onEntrySaved: {
+            if (entryUuid === entryItem.uuid) {
+                theEntry.refresh();
+            }
+        }
+    }
+
     Loader {
         id: totpLoader
         active: entryItem.isTotp

@@ -139,6 +139,7 @@ Page {
                 entryTitle: entry.title ? entry.title : "",
                 entryUsername: entry.username ? entry.username : "",
                 entryUrl: entry.url ? entry.url : "",
+                entryAdditionalUrls: entry.additionalUrls ? entry.additionalUrls : [],
                 entryNotes: entry.notes ? entry.notes : "",
                 entryHasUsername: entry.hasUsername === true,
                 entryHasPassword: entry.hasPassword === true,

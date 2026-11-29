@@ -13,6 +13,7 @@ Page {
     property string entryUsername: ""
     property string entryPassword: ""
     property string entryUrl: ""
+    property var entryAdditionalUrls: []
     property string entryNotes: ""
     property bool entryHasUsername: false
     property bool entryHasPassword: false
@@ -31,6 +32,21 @@ Page {
     property string entryNotesValue: ""
     property bool notesShown: false
     property bool editRequested: false
+
+    function openEditor() {
+        pageStack.addPageToNextColumn(
+            singleEntryPage,
+            Qt.resolvedUrl("EditEntryPage.qml"),
+            { entryUuid: entryUuid }
+        );
+    }
+
+    onActiveChanged: {
+        if (active && editRequested) {
+            editRequested = false;
+            Qt.callLater(openEditor);
+        }
+    }
 
     function valueIsDefined(value) {
         return value !== undefined && value !== null && value !== ''
@@ -185,6 +201,7 @@ Page {
         entryUsername = "";
         entryPassword = "";
         entryUrl = "";
+        entryAdditionalUrls = [];
         entryNotes = "";
         entryCustomFields = null;
         otherFieldsModel.clear();
@@ -212,9 +229,6 @@ Page {
     }
 
     Component.onCompleted: {
-        if (editRequested) {
-            keepassrx.getEntryForEdit(entryUuid);
-        }
         const metadata = keepassrx.metadata;
 
         if (metadata.publicColor) {
@@ -299,19 +313,6 @@ Page {
             }
         }
 
-        function onEntryForEditReceived(entry) {
-            if (!editRequested || entry.uuid !== singleEntryPage.entryUuid) {
-                return;
-            }
-
-            editRequested = false;
-            pageStack.addPageToNextColumn(
-                singleEntryPage,
-                Qt.resolvedUrl("EditEntryPage.qml"),
-                { entry: entry }
-            );
-        }
-
         function onDatabaseClosed() {
             hideRevealedValues();
         }
@@ -355,10 +356,7 @@ Page {
                 text: i18n.tr("Edit")
                 iconName: "edit"
                 visible: keepassrx.canEdit
-                onTriggered: {
-                    editRequested = true;
-                    keepassrx.getEntryForEdit(entryUuid);
-                }
+                onTriggered: openEditor()
             },
             Action {
                 name: "Attachments"
@@ -620,13 +618,31 @@ Page {
         anchors.bottom: parent.bottom
         width: parent.width
         Layout.fillWidth: true
-        contentHeight: otherFields.height
-        contentWidth: otherFields.width
+        contentHeight: otherFields.y + otherFields.height
+        contentWidth: width
         boundsMovement: Flickable.StopAtBounds
         clip: true
 
         ConfigurationGroup {
+            id: additionalUrlFields
+            visible: entryAdditionalUrls.length > 0
+            title: i18n.tr("Additional URLs")
+
+            Repeater {
+                model: entryAdditionalUrls
+
+                DetailField {
+                    title: i18n.tr("URL %1").arg(index + 2)
+                    subtitle: modelData.value || i18n.tr("Hidden")
+                    onCopyClicked: keepassrx.copyFieldValue(entryUuid, modelData.key)
+                    showDivider: index < entryAdditionalUrls.length - 1
+                }
+            }
+        }
+
+        ConfigurationGroup {
             id: otherFields
+            y: additionalUrlFields.visible ? additionalUrlFields.height : 0
             visible: entryCustomFields && Object.entries(entryCustomFields).length > 0
             title: i18n.tr("Other Fields")
 

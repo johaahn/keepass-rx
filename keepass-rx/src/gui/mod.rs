@@ -15,12 +15,15 @@ use std::path::Path;
 use std::str::FromStr;
 use unicase::UniCase;
 use uuid::Uuid;
+
+use crate::rx::EditFiles;
 use zeroize::Zeroize;
 
 pub(crate) mod actor;
 #[cfg(all(test, feature = "gui"))]
 mod actor_tests;
 pub(crate) mod colors;
+mod edit_files;
 pub(crate) mod field_values;
 pub(crate) mod instructions;
 #[cfg(feature = "sailfish")]
@@ -187,6 +190,7 @@ impl QMetaType for RxViewMode {
 pub struct KeepassRx {
     base: qt_base_class!(trait QObject),
     actor: Option<Addr<KeepassRxActor>>,
+    edit_files: RefCell<EditFiles>,
 
     guiState: qt_property!(RxGuiState; NOTIFY guiStateChanged),
     viewMode: qt_property!(RxViewMode; READ getViewMode WRITE setViewMode NOTIFY viewModeChanged),
@@ -221,6 +225,11 @@ pub struct KeepassRx {
             self.get_entry_for_edit(entry_uuid);
         }
     ),
+    getIconChoices: qt_method!(
+        fn getIconChoices(&self) {
+            self.get_icon_choices();
+        }
+    ),
     saveEntry: qt_method!(
         fn saveEntry(&self, entry_uuid: QString, values: QVariantMap, credential: QString) {
             self.save_entry(entry_uuid, values, credential);
@@ -243,6 +252,15 @@ pub struct KeepassRx {
             self.resolve_staged_edit(choice);
         }
     ),
+
+    importEditFile: qt_method!(
+        fn importEditFile(&self, path: QString, purpose: QString) -> QVariantMap {
+            self.import_edit_file(path, purpose)
+        }
+    ),
+    previewOtp: qt_method!(fn previewOtp(&self, values: QVariantMap) -> QVariantMap {
+        edit_files::preview_otp(values)
+    }),
 
     validateEntryEdit: qt_method!(
         fn validateEntryEdit(&self, values: QVariantMap) -> QVariantList {
@@ -275,6 +293,7 @@ pub struct KeepassRx {
     savingChanged: qt_signal!(),
     saveAuthMethodChanged: qt_signal!(),
     entryForEditReceived: qt_signal!(entry: QVariantMap),
+    iconChoicesReceived: qt_signal!(choices: QVariantMap),
     entrySaved: qt_signal!(entryUuid: QString),
     entrySavedWithConflictCopy: qt_signal!(fileName: QString),
     entrySaveFailed: qt_signal!(message: QString, conflict: bool),
@@ -458,6 +477,7 @@ impl KeepassRx {
 
     #[with_executor]
     pub fn closeDatabase(&mut self) {
+        self.clear_edit_files();
         let actor = self.actor_ref();
         actix::spawn(actor.send(CloseDatabase));
     }
@@ -525,7 +545,7 @@ impl KeepassRx {
             self.entryEditInvalid(problems);
             return;
         }
-        match save_entry_message(&entry_uuid, values, &credential) {
+        match save_entry_message(&entry_uuid, values, &credential, &self.edit_files.borrow()) {
             Ok(message) => {
                 actix::spawn(self.actor_ref().send(message));
             }

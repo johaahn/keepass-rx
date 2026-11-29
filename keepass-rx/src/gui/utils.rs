@@ -14,11 +14,11 @@ use secstr::SecUtf8;
 use zeroize::Zeroizing;
 
 use super::actor::{
-    DiscardDraft, GetEntryForEdit, ResolveStagedEdit, SaveCredential, SaveDraft, SaveEntry,
-    StagedChoice,
+    DiscardDraft, GetEntryForEdit, GetIconChoices, ResolveStagedEdit, SaveCredential,
+    SaveDraft, SaveEntry, StagedChoice,
 };
 use super::{KeepassRx, RxDbType};
-use crate::rx::{RxEntryEdit, edit_values_from_map, validate_edit_values};
+use crate::rx::{EditFiles, RxEntryEdit, edit_values_from_map, validate_edit_values};
 use qmetaobject::{QDate, QDateTime, QString, QTime, QVariant, QVariantList, QVariantMap};
 
 #[cfg(not(feature = "sailfish"))]
@@ -128,9 +128,10 @@ pub fn save_entry_message(
     entry_uuid: &QString,
     values: QVariantMap,
     credential: &QString,
+    files: &EditFiles,
 ) -> Result<SaveEntry, String> {
     let uuid = Uuid::from_str(&entry_uuid.to_string()).map_err(|err| err.to_string())?;
-    let edit = RxEntryEdit::from_values(uuid, &edit_values_from_map(values))
+    let edit = RxEntryEdit::from_values_with_files(uuid, &edit_values_from_map(values), files)
         .map_err(|err| err.to_string())?;
     Ok(SaveEntry {
         edit,
@@ -142,10 +143,14 @@ pub fn entry_edit_problems(values: QVariantMap) -> QVariantList {
     validate_edit_values(&edit_values_from_map(values))
         .into_iter()
         .filter_map(|problem| {
-            let index = i32::try_from(problem.index?).ok()?;
+            let (part, index) = match (problem.part, problem.index) {
+                ("field", Some(index)) => ("name", i32::try_from(index).ok()?),
+                ("field", None) => return None,
+                (part, index) => (part, index.and_then(|i| i32::try_from(i).ok()).unwrap_or(-1)),
+            };
             let mut map = QVariantMap::default();
             map.insert("index".into(), QVariant::from(index));
-            map.insert("part".into(), QVariant::from(QString::from("name")));
+            map.insert("part".into(), QVariant::from(QString::from(part)));
             map.insert(
                 "message".into(),
                 QVariant::from(QString::from(problem.message)),
@@ -205,14 +210,20 @@ impl KeepassRx {
         }
     }
 
+    pub(super) fn get_icon_choices(&self) {
+        actix::spawn(self.actor_ref().send(GetIconChoices));
+    }
+
     pub(super) fn save_draft(&self, entry_uuid: QString, values: QVariantMap) {
-        match save_entry_message(&entry_uuid, values, &QString::default()) {
+        let files = self.edit_files.borrow();
+        match save_entry_message(&entry_uuid, values, &QString::default(), &files) {
             Ok(message) => self.actor_ref().do_send(SaveDraft(message.edit)),
             Err(err) => warn!("Could not keep the unsaved changes: {err}"),
         }
     }
 
     pub(super) fn discard_draft(&self, entry_uuid: QString) {
+        self.clear_edit_files();
         match Uuid::from_str(&entry_uuid.to_string()) {
             Ok(uuid) => self.actor_ref().do_send(DiscardDraft(uuid)),
             Err(err) => warn!("Could not discard the unsaved changes: {err}"),

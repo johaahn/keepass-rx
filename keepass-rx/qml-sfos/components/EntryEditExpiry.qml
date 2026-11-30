@@ -37,7 +37,7 @@ Column {
     ValueButton {
         width: parent.width
         visible: rows.editor.expires
-        label: Tr.tr("Expiry date")
+        label: Tr.tr("Expiry Date")
         value: Qt.formatDate(rows.editor.expiryTime, Qt.DefaultLocaleShortDate)
         onClicked: rows.pickDate()
     }
@@ -45,7 +45,7 @@ Column {
     ValueButton {
         width: parent.width
         visible: rows.editor.expires
-        label: Tr.tr("Expiry time")
+        label: Tr.tr("Expiry Time")
         value: Qt.formatTime(rows.editor.expiryTime, Qt.DefaultLocaleShortDate)
         onClicked: rows.pickTime()
     }

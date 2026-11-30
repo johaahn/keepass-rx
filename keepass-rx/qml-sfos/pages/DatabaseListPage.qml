@@ -17,7 +17,7 @@ Page {
     Component {
         id: filePicker
         FilePickerPage {
-            title: Tr.tr("Select database")
+            title: Tr.tr("Select Database")
             nameFilters: [ '*.kdbx', '*.kdb' ]
             onSelectedContentPropertiesChanged: {
                 keepassrx.importDatabase(selectedContentProperties.filePath);

@@ -81,7 +81,7 @@ fn unchanged_fields_are_not_written() {
         value: Some(s("red")),
         protected: false,
     });
-    let edit = RxEdit::UpdateEntry(edit);
+    let edit = RxEdit::UpdateEntry(Box::new(edit));
 
     edit.apply(&mut db).unwrap();
     edit.verify(&db).unwrap();
@@ -100,7 +100,7 @@ fn password_change_appends_old_version_to_history() {
     assert_eq!(before.len(), 2);
     let mut edit = base_edit(uuid);
     edit.password = Some(s("new-pass"));
-    let edit = RxEdit::UpdateEntry(edit);
+    let edit = RxEdit::UpdateEntry(Box::new(edit));
 
     edit.apply(&mut db).unwrap();
     edit.verify(&db).unwrap();
@@ -123,7 +123,7 @@ fn rename_keeps_value_and_protection() {
         value: Some(s("1234")),
         protected: true,
     });
-    let edit = RxEdit::UpdateEntry(edit);
+    let edit = RxEdit::UpdateEntry(Box::new(edit));
 
     edit.apply(&mut db).unwrap();
     edit.verify(&db).unwrap();
@@ -148,7 +148,7 @@ fn absent_values_keep_the_stored_ones() {
         value: None,
         protected: true,
     });
-    let edit = RxEdit::UpdateEntry(edit);
+    let edit = RxEdit::UpdateEntry(Box::new(edit));
 
     edit.apply(&mut db).unwrap();
     edit.verify(&db).unwrap();
@@ -171,7 +171,7 @@ fn absent_value_of_unknown_field_is_invalid() {
         value: None,
         protected: false,
     });
-    let edit = RxEdit::UpdateEntry(edit);
+    let edit = RxEdit::UpdateEntry(Box::new(edit));
     assert!(matches!(edit.apply(&mut db), Err(EditError::Invalid(_))));
 }
 
@@ -208,7 +208,7 @@ fn removes_and_adds_fields() {
         value: Some(s("x")),
         protected: false,
     });
-    let edit = RxEdit::UpdateEntry(edit);
+    let edit = RxEdit::UpdateEntry(Box::new(edit));
     edit.apply(&mut db).unwrap();
     edit.verify(&db).unwrap();
     let entry = db.entry(EntryId::from_uuid(uuid)).unwrap();
@@ -219,7 +219,7 @@ fn removes_and_adds_fields() {
 #[test]
 fn unknown_entry_is_not_found() {
     let (mut db, _) = test_db();
-    let edit = RxEdit::UpdateEntry(base_edit(Uuid::new_v4()));
+    let edit = RxEdit::UpdateEntry(Box::new(base_edit(Uuid::new_v4())));
     assert!(matches!(
         edit.apply(&mut db),
         Err(EditError::EntryNotFound(_))
@@ -248,7 +248,7 @@ fn reserved_and_duplicate_names_are_invalid_and_change_nothing() {
                 protected: false,
             });
         }
-        let edit = RxEdit::UpdateEntry(edit);
+        let edit = RxEdit::UpdateEntry(Box::new(edit));
         assert!(matches!(edit.apply(&mut db), Err(EditError::Invalid(_))));
         let entry = db.entry(EntryId::from_uuid(uuid)).unwrap();
         assert_eq!(entry.fields, before);
@@ -261,7 +261,7 @@ fn verify_reports_mismatch() {
     let (mut db, uuid) = test_db();
     let mut edit = base_edit(uuid);
     edit.password = Some(s("new-pass"));
-    let edit = RxEdit::UpdateEntry(edit);
+    let edit = RxEdit::UpdateEntry(Box::new(edit));
     assert!(matches!(edit.verify(&db), Err(EditError::Mismatch(_))));
     edit.apply(&mut db).unwrap();
     assert!(edit.verify(&db).is_ok());
@@ -304,7 +304,7 @@ fn saved_password_change_survives_reopen() {
     entry_edit.notes = s(entry.get(NOTES).unwrap_or_default());
     entry_edit.password = Some(s("new-pass"));
     drop(db);
-    let edit = RxEdit::UpdateEntry(entry_edit);
+    let edit = RxEdit::UpdateEntry(Box::new(entry_edit));
 
     save_database(
         &src,

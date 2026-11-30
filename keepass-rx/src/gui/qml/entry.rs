@@ -372,6 +372,12 @@ pub struct RxUiEntry {
     pub(super) currentTotpValidForChanged: qt_signal!(),
     pub(super) updateTotp: qt_method!(fn(&mut self)),
 
+    pub(super) deletesPermanently: qt_method!(
+        fn deletesPermanently(&self) -> bool {
+            self.deletes_permanently()
+        }
+    ),
+
     // Attachments
     pub(super) attachmentCount: qt_property!(i32; NOTIFY attachmentCountChanged),
     pub(super) attachmentCountChanged: qt_signal!(),
@@ -390,6 +396,19 @@ pub struct RxUiEntry {
 impl RxUiEntry {
     fn init_from_state(&mut self, _: &AppState) {}
     fn init_from_view(&mut self, _: &VirtualHierarchyType) {}
+
+    fn deletes_permanently(&self) -> bool {
+        let Ok(uuid) = Uuid::from_str(&self.entryUuid.to_string()) else {
+            return false;
+        };
+        let Some(app_state) = self._app.as_pinned() else {
+            return false;
+        };
+        let app_state = app_state.borrow();
+        app_state
+            .curr_db_ref()
+            .is_ok_and(|db| db.deletes_permanently(uuid))
+    }
 
     fn get_attachments(&self) -> Result<Vec<RxUiAttachment>> {
         let entry_uuid = Uuid::from_str(&self.entryUuid.to_string())?;

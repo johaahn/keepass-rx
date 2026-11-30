@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use uuid::Uuid;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::crypto::{EncryptedValue, MasterKey};
@@ -166,6 +167,22 @@ impl AppState {
             .pinned()
             .borrow()
             .get_search_type()
+    }
+
+    /// Whether a list of a container leaves an item out, because it is in
+    /// the recycle bin and the bin is not shown.
+    pub fn hides_item(&self, container: Uuid, item: Uuid) -> bool {
+        let shown = self
+            .settings
+            .as_ref()
+            .expect("SettingsBridge unavailable")
+            .pinned()
+            .borrow()
+            .get_show_recycle_bin();
+        !shown
+            && self
+                .curr_db_ref()
+                .is_ok_and(|db| db.hidden_in(container, item))
     }
 
     pub fn set_search_type(&mut self, search_type: RxSearchType) {

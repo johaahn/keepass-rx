@@ -1,5 +1,6 @@
 use super::*;
 use crate::rx::save::{NoHooks, RxDbFormat, SaveStep, sha256_of};
+use crate::rx::{RxEntryDelete, RxEntryRestore};
 use keepass::Database;
 use keepass::config::DatabaseVersion;
 use keepass::db::EntryId;
@@ -13,6 +14,14 @@ const FIXTURE: &str = "test_db_kdbx4_with_password_argon2.kdbx";
 const NEW_PASSWORD: &str = "staged-secret-4711";
 const KEY_FILE: &[u8] = b"staged key file bytes";
 const NEW_NOTES: &str = "staged-notes-0815";
+
+fn update(edit: RxEntryEdit) -> RxEdit {
+    RxEdit::UpdateEntry(Box::new(edit))
+}
+
+fn entry_edit(staged: &StagedEdit) -> &RxEntryEdit {
+    staged.edit.entry_edit().expect("an entry edit")
+}
 
 struct Vault {
     dir: tempfile::TempDir,
@@ -75,7 +84,7 @@ impl Vault {
             EditValue::text(entry.get_password().unwrap_or_default()),
         )]));
         let staged = StagedEdit {
-            edit,
+            edit: update(edit),
             base_sha256: src.sha256,
             base,
             draft: false,
@@ -85,7 +94,7 @@ impl Vault {
     fn save(
         &self,
         src: &RxSourceFile,
-        edit: RxEntryEdit,
+        edit: RxEdit,
         hooks: &dyn SaveHooks,
     ) -> Result<SaveOutcome, SaveError> {
         save_and_unstage(
@@ -93,7 +102,7 @@ impl Vault {
             self.key(),
             &self.backup(),
             &self.staged(),
-            &RxEdit::UpdateEntry(edit),
+            &edit,
             hooks,
         )
     }
@@ -133,10 +142,10 @@ fn staged_edit_round_trips() {
     let read = read_staged(&vault.staged(), &vault.staging())
         .expect("read")
         .expect("present");
-    assert_eq!(read.edit.uuid, staged.edit.uuid);
-    assert_eq!(read.edit.password.as_deref(), Some(NEW_PASSWORD));
-    assert_eq!(read.edit.notes.as_str(), NEW_NOTES);
-    assert_eq!(read.edit.title, staged.edit.title);
+    assert_eq!(read.edit.uuid(), staged.edit.uuid());
+    assert_eq!(entry_edit(&read).password.as_deref(), Some(NEW_PASSWORD));
+    assert_eq!(entry_edit(&read).notes.as_str(), NEW_NOTES);
+    assert_eq!(entry_edit(&read).title, entry_edit(&staged).title);
     assert_eq!(read.base_sha256, staged.base_sha256);
     assert_eq!(read.base, staged.base);
 }
@@ -177,11 +186,11 @@ fn staged_file_hides_entry_values_and_is_private() {
 
     let bytes = fs::read(vault.staged()).expect("read");
     let text = String::from_utf8_lossy(&bytes);
-    let uuid = staged.edit.uuid.to_string();
+    let uuid = staged.edit.uuid().to_string();
     let secrets = [
         NEW_PASSWORD,
         NEW_NOTES,
-        staged.edit.title.as_str(),
+        entry_edit(&staged).title.as_str(),
         uuid.as_str(),
         PASSWORD,
     ];
@@ -349,7 +358,7 @@ fn changes_name_the_edited_fields() {
         protected: false,
     };
     let staged = StagedEdit {
-        edit: RxEntryEdit {
+        edit: update(RxEntryEdit {
             uuid: Uuid::nil(),
             title: SecretText::new("Mail".into()),
             username: SecretText::new("me".into()),
@@ -363,7 +372,7 @@ fn changes_name_the_edited_fields() {
             ],
             removed_fields: vec!["Gone".to_string()],
             ..Default::default()
-        },
+        }),
         base_sha256: [0; 32],
         base,
         draft: false,
@@ -412,7 +421,7 @@ fn absent_secrets_are_no_changes_and_old_edits_still_read() {
     edit.password = None;
     edit.custom_fields[0].value = None;
     let staged = StagedEdit {
-        edit,
+        edit: update(edit),
         base_sha256: [0; 32],
         base,
         draft: true,
@@ -433,7 +442,7 @@ fn staged_file_survives_a_failure_at_every_step() {
             .expect("read")
             .expect("still staged");
         assert_eq!(
-            kept.edit.password.as_deref(),
+            entry_edit(&kept).password.as_deref(),
             Some(NEW_PASSWORD),
             "{step:?}"
         );
@@ -461,7 +470,7 @@ fn staged_file_survives_a_conflict() {
 fn staged_file_is_removed_after_a_successful_save() {
     let vault = Vault::new();
     let (staged, src) = vault.staged_edit();
-    let uuid: Uuid = staged.edit.uuid;
+    let uuid: Uuid = staged.edit.uuid();
     write_staged(&vault.staged(), &vault.staging(), &staged).expect("write");
 
     vault.save(&src, staged.edit, &NoHooks).expect("save");
@@ -500,7 +509,7 @@ fn new_files_and_urls_are_listed_as_changes() {
         ..Default::default()
     };
     let staged = StagedEdit {
-        edit,
+        edit: update(edit),
         base_sha256: [0; 32],
         base,
         draft: true,
@@ -519,4 +528,36 @@ fn new_files_and_urls_are_listed_as_changes() {
             change("attachment:old.txt", ChangeKind::Deleted),
         ]
     );
+}
+
+#[test]
+fn deletes_and_restores_round_trip() {
+    let vault = Vault::new();
+    let staging = vault.staging();
+    let (entry, _) = vault.staged_edit();
+    let uuid = entry.edit.uuid();
+    for edit in [
+        RxEdit::DeleteEntry(RxEntryDelete {
+            uuid,
+            permanent: true,
+        }),
+        RxEdit::RestoreEntry(RxEntryRestore { uuid }),
+    ] {
+        let staged = StagedEdit {
+            edit,
+            base_sha256: entry.base_sha256,
+            base: entry.base.clone(),
+            draft: false,
+        };
+        write_staged(&vault.staged(), &staging, &staged).expect("write");
+        let read = read_staged(&vault.staged(), &staging)
+            .expect("read")
+            .expect("staged");
+        assert_eq!(
+            serde_json::to_string(&read.edit).expect("json"),
+            serde_json::to_string(&staged.edit).expect("json")
+        );
+        assert!(read.changes().is_empty());
+        assert!(!read.entry_changed(&entry.base_sha256, None));
+    }
 }

@@ -41,7 +41,7 @@ Column {
 
     EditSummaryItem {
         width: parent.width
-        label: Tr.tr("Two-factor code")
+        label: Tr.tr("Two-Factor Code")
         value: rows.otpSummary()
         error: rows.editor.otpProblem
         onClicked: pageStack.push(Qt.resolvedUrl("../pages/EditOtpPage.qml"), { editor: rows.editor })

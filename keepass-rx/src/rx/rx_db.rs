@@ -1,12 +1,14 @@
 use crate::crypto::MasterKey;
 
+use super::icons::RxIcon;
 use super::rx_loader::RxLoader;
-use super::{RxEntry, RxGroup, RxSourceFile, RxTemplate, RxTotp, ZeroableDatabase};
+use super::{RxEdit, RxEntry, RxGroup, RxSourceFile, RxTemplate, RxTotp, ZeroableDatabase};
 use anyhow::{Context, Result, anyhow};
 use indexmap::IndexMap;
 use keepass::config::DatabaseConfig;
 use keepass::db::Meta;
 use log::{debug, info};
+use std::cell::OnceCell;
 use std::rc::Rc;
 use std::{collections::HashMap, mem, str::FromStr};
 use uuid::Uuid;
@@ -34,6 +36,7 @@ pub struct RxMetadata {
     pub name: Option<String>,
     pub icon: Option<i32>,
     pub recycle_bin_uuid: Option<Uuid>,
+    pub recycle_bin_enabled: bool,
 }
 
 #[derive(Default, Clone)]
@@ -49,6 +52,7 @@ impl RxMetadata {
             color: get_kpxc_string_field(&config, "KPXC_PUBLIC_COLOR"),
             icon: get_kpxc_i32_field(&config, "KPXC_PUBLIC_ICON"),
             recycle_bin_uuid: meta.recyclebin_uuid,
+            recycle_bin_enabled: meta.recyclebin_enabled.unwrap_or(true),
         }
     }
 }
@@ -65,6 +69,8 @@ pub struct RxDatabase {
     all_entries: IndexMap<Uuid, Rc<RxEntry>>,
     saved_searches: Vec<RxSavedSearchDef>,
     source: Option<RxSourceFile>,
+    /// The first entry that uses each custom icon.
+    custom_icons: OnceCell<Vec<(Uuid, Uuid)>>,
 }
 
 impl Zeroize for RxDatabase {
@@ -146,6 +152,7 @@ impl RxDatabase {
             saved_searches: loaded.saved_searches,
             metadata: loaded.metadata,
             source: None,
+            custom_icons: OnceCell::new(),
         };
 
         // Map templates. Easier to do when we have access to DB logic.
@@ -218,6 +225,63 @@ impl RxDatabase {
 
     pub fn get_entry(&self, entry_uuid: Uuid) -> Option<Rc<RxEntry>> {
         self.all_entries.get(&entry_uuid).cloned()
+    }
+
+    /// The custom icons the entries use, with their data URLs. A save or an
+    /// open builds a new database, so the list is never out of date.
+    pub fn custom_icons(&self) -> impl Iterator<Item = (Uuid, &str)> {
+        let icons = self.custom_icons.get_or_init(|| {
+            let mut first = IndexMap::new();
+            for entry in self.all_entries.values() {
+                if let RxIcon::Image { uuid, .. } = &entry.icon {
+                    first.entry(*uuid).or_insert(entry.uuid);
+                }
+            }
+            first.into_iter().collect()
+        });
+        icons.iter().filter_map(|(icon, entry)| {
+            let entry = self.all_entries.get(entry)?;
+            Some((*icon, entry.icon_data_url()?))
+        })
+    }
+
+    /// Whether a group or an entry is in the recycle bin. The bin itself
+    /// counts as in the bin.
+    pub fn in_recycle_bin(&self, uuid: Uuid) -> bool {
+        let Some(bin) = self.metadata.recycle_bin_uuid else {
+            return false;
+        };
+        let mut group = match self.all_entries.get(&uuid) {
+            Some(entry) => Some(entry.parent_group),
+            None => Some(uuid),
+        };
+        while let Some(current) = group {
+            if current == bin && self.all_groups.contains_key(&bin) {
+                return true;
+            }
+            group = self.all_groups.get(&current).and_then(|group| group.parent);
+        }
+        false
+    }
+
+    pub fn deletes_permanently(&self, entry_uuid: Uuid) -> bool {
+        !self.metadata.recycle_bin_enabled || self.in_recycle_bin(entry_uuid)
+    }
+
+    pub fn already_applied(&self, edit: &RxEdit) -> bool {
+        let exists = self.all_entries.contains_key(&edit.uuid());
+        let in_bin = self.in_recycle_bin(edit.uuid());
+        match edit {
+            RxEdit::UpdateEntry(_) => false,
+            RxEdit::DeleteEntry(delete) => !exists || (in_bin && !delete.permanent),
+            RxEdit::RestoreEntry(_) => exists && !in_bin,
+        }
+    }
+
+    /// Whether a list of a container leaves an item out: the contents of
+    /// the recycle bin show only inside the bin.
+    pub fn hidden_in(&self, container: Uuid, item: Uuid) -> bool {
+        self.in_recycle_bin(item) && !self.in_recycle_bin(container)
     }
 
     pub fn templates_iter(&self) -> impl Iterator<Item = &Rc<RxTemplate>> {
@@ -469,3 +533,7 @@ mod tests {
     //     assert_eq!(entries[0].uuid, entry_uuid1);
     // }
 }
+
+#[cfg(test)]
+#[path = "rx_db_icon_tests.rs"]
+mod icon_tests;

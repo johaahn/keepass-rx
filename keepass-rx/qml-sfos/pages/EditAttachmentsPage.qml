@@ -46,7 +46,7 @@ Page {
     Component {
         id: filePicker
         FilePickerPage {
-            title: Tr.tr("Add attachment")
+            title: Tr.tr("Add Attachment")
             onSelectedContentPropertiesChanged: {
                 var result = keepassrx.importEditFile(selectedContentProperties.filePath, "attachment");
                 if (result.ok) {
@@ -70,7 +70,7 @@ Page {
 
         PullDownMenu {
             MenuItem {
-                text: Tr.tr("Add attachment")
+                text: Tr.tr("Add Attachment")
                 onClicked: pageStack.push(filePicker)
             }
         }

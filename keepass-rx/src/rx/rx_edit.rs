@@ -2,13 +2,16 @@ use std::collections::HashSet;
 use std::fmt;
 
 use gettextrs::gettext;
-use keepass::db::{Database, Entry, EntryId, EntryMut, EntryTrack, History, Times, Value};
+use keepass::db::{
+    Database, Entry, EntryId, EntryMut, EntryTrack, GroupId, History, Times, Value,
+};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::crypto::constant_time_eq;
 use crate::crypto::locking::SecretText;
 
+use super::rx_delete::{RxEntryDelete, RxEntryRestore};
 use super::rx_edit_extras::{RxExpiryEdit, apply_expiry, apply_tags, expiry_matches};
 use super::rx_edit_files::{
     RxAttachmentAdd, RxIconEdit, apply_attachments, apply_icon, attachments_match,
@@ -28,14 +31,19 @@ const OTP: &str = "otp";
 
 const STANDARD_KEYS: [&str; 6] = [TITLE, USERNAME, PASSWORD, URL, NOTES, OTP];
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub enum RxEdit {
-    UpdateEntry(RxEntryEdit),
+    UpdateEntry(Box<RxEntryEdit>),
+    DeleteEntry(RxEntryDelete),
+    RestoreEntry(RxEntryRestore),
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct RxEntryEdit {
     pub uuid: Uuid,
+    /// The group to create the entry in. None edits an existing entry.
+    #[serde(default)]
+    pub new_in: Option<Uuid>,
     pub title: SecretText,
     pub username: SecretText,
     #[serde(default)]
@@ -88,6 +96,7 @@ pub struct EditProblem {
 #[derive(Debug)]
 pub enum EditError {
     EntryNotFound(Uuid),
+    GroupNotFound(Uuid),
     Invalid(String),
     Mismatch(String),
 }
@@ -96,6 +105,7 @@ impl fmt::Display for EditError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             EditError::EntryNotFound(uuid) => write!(f, "Entry {uuid} not found"),
+            EditError::GroupNotFound(uuid) => write!(f, "Group {uuid} not found"),
             EditError::Invalid(reason) => write!(f, "Invalid edit: {reason}"),
             EditError::Mismatch(reason) => write!(f, "Edit verification failed: {reason}"),
         }
@@ -111,15 +121,34 @@ impl From<EditError> for SaveError {
 }
 
 impl RxEdit {
+    pub fn uuid(&self) -> Uuid {
+        match self {
+            RxEdit::UpdateEntry(edit) => edit.uuid,
+            RxEdit::DeleteEntry(delete) => delete.uuid,
+            RxEdit::RestoreEntry(restore) => restore.uuid,
+        }
+    }
+
+    pub fn entry_edit(&self) -> Option<&RxEntryEdit> {
+        match self {
+            RxEdit::UpdateEntry(edit) => Some(edit),
+            RxEdit::DeleteEntry(_) | RxEdit::RestoreEntry(_) => None,
+        }
+    }
+
     pub fn apply(&self, db: &mut Database) -> Result<(), EditError> {
         match self {
             RxEdit::UpdateEntry(edit) => edit.apply(db),
+            RxEdit::DeleteEntry(delete) => delete.apply(db),
+            RxEdit::RestoreEntry(restore) => restore.apply(db),
         }
     }
 
     pub fn verify(&self, db: &Database) -> Result<(), EditError> {
         match self {
             RxEdit::UpdateEntry(edit) => edit.verify(db),
+            RxEdit::DeleteEntry(delete) => delete.verify(db),
+            RxEdit::RestoreEntry(restore) => restore.verify(db),
         }
     }
 }
@@ -160,7 +189,11 @@ impl RxEntryEdit {
         {
             *data = Some(saved.clone());
         }
-        for added in self.added_attachments.iter_mut().filter(|a| a.data.is_none()) {
+        for added in self
+            .added_attachments
+            .iter_mut()
+            .filter(|a| a.data.is_none())
+        {
             added.data = draft
                 .added_attachments
                 .iter()
@@ -237,14 +270,24 @@ impl RxEntryEdit {
 
     fn apply(&self, db: &mut Database) -> Result<(), EditError> {
         self.validate()?;
+        let created = self.create(db)?;
 
         let history_max = db
             .meta
             .history_max_items
             .and_then(|max| usize::try_from(max).ok());
         self.check_fields(db)?;
-        check_attachments(db, self.id(), &self.removed_attachments, &self.added_attachments)?;
-        let icon = self.icon.as_ref().map(|icon| resolve_icon(db, icon)).transpose()?;
+        check_attachments(
+            db,
+            self.id(),
+            &self.removed_attachments,
+            &self.added_attachments,
+        )?;
+        let icon = self
+            .icon
+            .as_ref()
+            .map(|icon| resolve_icon(db, icon))
+            .transpose()?;
         let otp = self.otp_link()?;
         let (primary, urls) = split_urls(&self.url, self.additional_urls.as_deref());
 
@@ -276,11 +319,36 @@ impl RxEntryEdit {
             }
             tracked.times.last_modification = Some(Times::now());
         });
-        trim_history(&mut entry, history_max);
+        if created {
+            entry.history = Some(History::default());
+        } else {
+            trim_history(&mut entry, history_max);
+        }
 
         db.remove_unused_attachments();
-        apply_attachments(db, self.id(), &self.removed_attachments, &self.added_attachments);
+        apply_attachments(
+            db,
+            self.id(),
+            &self.removed_attachments,
+            &self.added_attachments,
+        );
         Ok(())
+    }
+
+    /// Creates the entry of a new-entry edit. An earlier save of the same
+    /// edit may have created it already.
+    fn create(&self, db: &mut Database) -> Result<bool, EditError> {
+        let Some(group) = self.new_in else {
+            return Ok(false);
+        };
+        if db.entry(self.id()).is_some() {
+            return Ok(false);
+        }
+        db.group_mut(GroupId::from_uuid(group))
+            .ok_or(EditError::GroupNotFound(group))?
+            .add_entry_with_id(self.id())
+            .map_err(|err| EditError::Invalid(err.to_string()))?;
+        Ok(true)
     }
 
     /// The `otp` link to write: None leaves the field, Some(None) removes it.
@@ -467,7 +535,10 @@ impl RxEntryEdit {
         if self.tags.as_ref().is_some_and(|tags| entry.tags != *tags) {
             return mismatch("tags");
         }
-        if self.expiry.is_some_and(|expiry| !expiry_matches(entry, &expiry)) {
+        if self
+            .expiry
+            .is_some_and(|expiry| !expiry_matches(entry, &expiry))
+        {
             return mismatch("expiry");
         }
         let otp_ok = match self.otp_link()? {
@@ -481,11 +552,20 @@ impl RxEntryEdit {
         if !otp_ok {
             return mismatch("OTP");
         }
-        if self.icon.as_ref().is_some_and(|icon| !icon_matches(db, entry, icon)) {
+        if self
+            .icon
+            .as_ref()
+            .is_some_and(|icon| !icon_matches(db, entry, icon))
+        {
             return mismatch("icon");
         }
-        attachments_match(db, self.id(), &self.removed_attachments, &self.added_attachments)
-            .map_err(EditError::Mismatch)
+        attachments_match(
+            db,
+            self.id(),
+            &self.removed_attachments,
+            &self.added_attachments,
+        )
+        .map_err(EditError::Mismatch)
     }
 }
 

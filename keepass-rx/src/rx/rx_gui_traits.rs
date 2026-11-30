@@ -64,8 +64,14 @@ impl From<&RxEntry> for QVariantMap {
             }
         };
 
-        let icon_data_url: QString =
-            value.icon_data_url().map(QString::from).unwrap_or_default();
+        let icon_path = match value.icon_data_url() {
+            Some(url) => QString::from(url),
+            None => value
+                .icon
+                .icon_path()
+                .map(QString::from)
+                .unwrap_or_default(),
+        };
 
         let totp = value.totp();
         let mut map: HashMap<String, QVariant> = HashMap::new();
@@ -104,7 +110,8 @@ impl From<&RxEntry> for QVariantMap {
             })
             .collect();
         map.insert("additionalUrls".to_string(), additional_urls.into());
-        map.insert("iconPath".to_string(), icon_data_url.into());
+        map.insert("iconPath".to_string(), icon_path.into());
+        map.insert("iconBuiltin".to_string(), value.icon.is_builtin().into());
         map.insert(
             "customFields".to_string(),
             QVariantMap::from(&value.custom_fields).into(),

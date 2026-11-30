@@ -154,8 +154,8 @@ fn init_logging() -> Result<()> {
 #[cfg(feature = "gui")]
 fn load_gui() -> Result<()> {
     use crate::gui::qml::{
-        RxListItem, RxUiContainerStack, RxUiDatabase, RxUiEntry, RxUiLicenses, RxUiTagList,
-        RxUiUrlList,
+        RxListItem, RxUiContainerStack, RxUiDatabase, RxUiEntry, RxUiIconChoices,
+        RxUiLicenses, RxUiTagList, RxUiUrlList,
     };
     use crate::gui::utils::move_old_dirs_and_files;
 
@@ -164,6 +164,7 @@ fn load_gui() -> Result<()> {
     qml_register_type::<RxUiDatabase>(c"keepassrx", 1, 0, c"RxUiDatabase");
     qml_register_type::<RxUiContainerStack>(c"keepassrx", 1, 0, c"RxUiContainerStack");
     qml_register_type::<RxUiEntry>(c"keepassrx", 1, 0, c"RxUiEntry");
+    qml_register_type::<RxUiIconChoices>(c"keepassrx", 1, 0, c"RxUiIconChoices");
     qml_register_type::<RxUiLicenses>(c"keepassrx", 1, 0, c"RxUiLicenses");
     qml_register_type::<RxListItem>(c"keepassrx", 1, 0, c"RxListItem");
     qml_register_type::<RxUiTagList>(c"keepassrx", 1, 0, c"RxUiTagList");
@@ -172,6 +173,7 @@ fn load_gui() -> Result<()> {
     #[cfg(not(feature = "sailfish"))]
     {
         use crate::gui::colors::RxColorType;
+        use crate::gui::enum_singletons::RxStagedKind;
         use crate::gui::qml::RxItemType;
         use crate::gui::{RxDbType, RxGuiState, RxViewMode};
         use crate::rx::virtual_hierarchy::RxViewFeature;
@@ -182,7 +184,16 @@ fn load_gui() -> Result<()> {
         qml_register_enum::<RxDbType>(c"keepassrx", 1, 0, c"RxDbType");
         qml_register_enum::<RxViewFeature>(c"keepassrx", 1, 0, c"RxViewFeature");
         qml_register_enum::<RxColorType>(c"keepassrx", 1, 0, c"RxColorType");
+        qml_register_enum::<RxStagedKind>(c"keepassrx", 1, 0, c"RxStagedKind");
     }
+
+    #[cfg(feature = "sailfish")]
+    qmetaobject::qml_register_singleton_type::<crate::gui::enum_singletons::RxStagedKindEnum>(
+        c"keepassrx",
+        1,
+        0,
+        c"RxStagedKindEnum",
+    );
 
     if let Err(err) = move_old_dirs_and_files() {
         error!("Error during old app data migration: {}", err);

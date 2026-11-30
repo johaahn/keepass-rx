@@ -15,7 +15,6 @@ Page {
 
     // These are set by metadata fetching
     property string publicDatabaseName
-    property string recycleBinUuid
 
     property var colorWashout
 
@@ -131,6 +130,12 @@ Page {
         id: regularHeader
         visible: !searchMode
         title: headerTitle()
+        contents: HeaderTitle {
+            title: regularHeader.title
+            subtitle: containerStack.containerNotes
+            iconSource: containerStack.isAtRoot ? "" : root.iconSource(containerStack.iconPath, containerStack.iconBuiltin)
+            textColor: headerTextColor()
+        }
 
         StyleHints {
             backgroundColor: headerBackgroundColor()
@@ -175,8 +180,17 @@ Page {
             }
         ]
 
-        trailingActionBar.numberOfSlots: 3
+        trailingActionBar.numberOfSlots: 4
         trailingActionBar.actions: [
+            Action {
+                name: "New Entry"
+                text: i18n.tr("New Entry")
+                iconName: "add"
+                visible: keepassrx.canEdit && keepassrx.viewMode == 'All'
+                enabled: !root.entryEditor && !keepassrx.saving
+                onTriggered: root.openNewEntry(keepassrx.newEntryUuid(), containerStack.containerUuid)
+            },
+
             Action {
                 name: "View Mode"
                 // TRANSLATORS: Method of showing entries: by container or by template type.
@@ -420,6 +434,14 @@ Page {
             keepassrx.getSingleEntry(entryUuid);
         }
 
+        function onEntryRestored() {
+            Qt.callLater(containerStack.refresh);
+        }
+
+        function onEntryDeleted() {
+            Qt.callLater(containerStack.refresh);
+        }
+
         function onSingleEntryReceived(entry) {
             if (listRefreshPending) {
                 listRefreshPending = false;
@@ -442,10 +464,6 @@ Page {
             if (metadata.publicColor) {
                 colorWashout = keepassrx.washOutColor(metadata.publicColor);
             }
-
-            if (metadata.recycleBinUuid) {
-                recycleBinUuid = metadata.recycleBinUuid;
-            }
         }
 
 	// List of entries for this container. It's an array of uuids.
@@ -456,14 +474,7 @@ Page {
 	    entriesListModel.clear();
 
             for (const entryUuid of entryUuids) {
-                let append = true;
-                if (entryUuid == recycleBinUuid) {
-                    append = SettingsBridge.showRecycleBin;
-                }
-
-                if (append) {
-                    entriesListModel.append({ entryUuid });
-                }
+                entriesListModel.append({ entryUuid });
             }
 
             if (resetListView) {

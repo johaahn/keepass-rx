@@ -6,6 +6,8 @@ Dialog {
     property bool rejected: false
     property bool fallback: false
     property string entryTitle
+    property string actionText: Tr.tr("Save")
+    property string prompt: Tr.tr("Enter your password to save the changes to %1.").arg(entryTitle)
     property string password
 
     canAccept: passwordField.text.length > 0
@@ -21,7 +23,7 @@ Dialog {
             width: parent.width
 
             DialogHeader {
-                acceptText: Tr.tr("Save")
+                acceptText: dialog.actionText
             }
 
             Label {
@@ -38,7 +40,7 @@ Dialog {
                 width: parent.width - 2 * Theme.horizontalPageMargin
                 wrapMode: Text.Wrap
                 color: Theme.highlightColor
-                text: Tr.tr("Enter your password to save the changes to %1.").arg(dialog.entryTitle)
+                text: dialog.prompt
             }
 
             PasswordField {

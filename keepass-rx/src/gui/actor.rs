@@ -17,11 +17,17 @@ use tokio::task::AbortHandle;
 use uuid::Uuid;
 use zeroize::{Zeroize, Zeroizing};
 
+mod entry_changes;
+
+use entry_changes::values_for_edit;
+pub use entry_changes::{ChangeEntry, GetNewEntryForEdit};
+
 use super::{KeepassRx, RxDbType};
 use crate::app::{AppState, KeyFile};
 #[cfg(feature = "sailfish")]
 use crate::crypto::sailfish_secrets;
 use crate::crypto::{EncryptedPassword, IncorrectShortCode, MasterKey};
+use crate::gui::enum_singletons::RxStagedKind;
 use crate::gui::field_values::set_clipboard_text;
 use crate::gui::qml::RxUiStagedChange;
 use crate::gui::save_auth::{
@@ -40,10 +46,10 @@ use crate::rx::virtual_hierarchy::{
 use crate::{
     gui::{RxViewMode, utils::imported_databases_path},
     rx::{
-        EditValue, RxDatabase, RxDbFormat, RxEdit, RxEntryEdit, RxFieldName, RxSourceFile,
-        SaveError, SaveOutcome, ZeroableDatabase,
+        RxDatabase, RxDbFormat, RxEdit, RxEntryEdit, RxFieldName, RxSourceFile, SaveError,
+        SaveOutcome, ZeroableDatabase,
         closing::{APP_CLOSING, StopWhenClosing},
-        edit_values_to_map, insert_icon_choices, known_tags,
+        edit_values_to_map,
         open::{build_rx_database, read_database},
         staged::{
             EntrySnapshot, StageError, StagedEdit, Staging, StagingKey, next_staging_key_path,
@@ -92,7 +98,7 @@ pub struct KeepassRxActor {
     deferred: Vec<DeferredLock>,
     save_authorizer: Box<dyn SaveAuthorizer>,
     staged_entry: Option<Uuid>,
-    pending_restore: Option<RxEntryEdit>,
+    pending_restore: Option<RxEdit>,
     open_draft: Option<RxEntryEdit>,
     staging: Staging,
 }
@@ -587,10 +593,6 @@ impl GetEntries {
 
 #[derive(Message)]
 #[rtype(result = "()")]
-pub struct GetIconChoices;
-
-#[derive(Message)]
-#[rtype(result = "()")]
 pub struct GetEntryForEdit {
     pub entry_uuid: Uuid,
 }
@@ -1011,7 +1013,9 @@ impl Handler<GetEntries> for KeepassRxActor {
         let results: QStringList = viewable
             .search(search_type, container_uuid, search_term)
             .into_iter()
-            .map(|container| container.uuid().to_string())
+            .map(|container| container.uuid())
+            .filter(|item| !app_state.hides_item(container_uuid, *item))
+            .map(|item| item.to_string())
             .collect();
 
         gui.entriesReceived(results);
@@ -1025,7 +1029,11 @@ impl Handler<GetSingleEntry> for KeepassRxActor {
             let entry = db.get_entry(msg.entry_uuid);
 
             let q_entry = match entry.as_deref().map(QVariantMap::from) {
-                Some(map) => map.to_qvariant(),
+                Some(mut map) => {
+                    let in_bin = db.in_recycle_bin(msg.entry_uuid);
+                    map.insert("inRecycleBin".into(), in_bin.into());
+                    map.to_qvariant()
+                }
                 None => QVariant::default(), // null
             };
 
@@ -1037,41 +1045,15 @@ impl Handler<GetSingleEntry> for KeepassRxActor {
 impl Handler<GetEntryForEdit> for KeepassRxActor {
     type Result = ();
     fn handle(&mut self, msg: GetEntryForEdit, _: &mut Self::Context) -> Self::Result {
-        let draft = self
-            .pending_restore
-            .take_if(|edit| edit.uuid == msg.entry_uuid);
+        let draft = self.take_pending_draft(msg.entry_uuid);
         self.with_db(|gui, db| match db.get_entry(msg.entry_uuid) {
             Some(entry) => {
-                let mut values = entry.edit_values();
-                if let Some(draft) = &draft {
-                    insert_icon_choices(
-                        &mut values,
-                        db.all_entries_iter().map(|entry| entry.as_ref()),
-                    );
-                    values = draft.values_over(values);
-                }
-                let known = known_tags(db.all_entries_iter().map(|entry| entry.as_ref()));
-                let known = known.into_iter().map(EditValue::text).collect();
-                values.insert("knownTags".into(), EditValue::List(known));
+                let values = values_for_edit(db, entry.edit_values(), draft.as_ref());
                 gui.entryForEditReceived(edit_values_to_map(&values))
             }
             None => gui.errorReceived(format!("Entry {} not found", msg.entry_uuid)),
         });
         self.open_draft = draft;
-    }
-}
-
-impl Handler<GetIconChoices> for KeepassRxActor {
-    type Result = ();
-    fn handle(&mut self, _: GetIconChoices, _: &mut Self::Context) -> Self::Result {
-        self.with_db(|gui, db| {
-            let mut choices = HashMap::new();
-            insert_icon_choices(
-                &mut choices,
-                db.all_entries_iter().map(|entry| entry.as_ref()),
-            );
-            gui.iconChoicesReceived(edit_values_to_map(&choices));
-        });
     }
 }
 
@@ -1190,7 +1172,7 @@ impl KeepassRxActor {
         let source = self.current_source()?;
         let staging = self.staging.key().ok_or(StageError::MissingKey)?;
         let staged = StagedEdit {
-            edit,
+            edit: RxEdit::UpdateEntry(Box::new(edit)),
             base_sha256: source.sha256,
             base: self.entry_snapshot(uuid).unwrap_or_default(),
             draft: true,
@@ -1205,7 +1187,7 @@ impl KeepassRxActor {
         };
         let path = staged_path_for(&self.current_source()?.path)?;
         if read_staged(&path, staging)?
-            .is_some_and(|staged| staged.draft && staged.edit.uuid == uuid)
+            .is_some_and(|staged| staged.draft && staged.edit.uuid() == uuid)
         {
             remove_staged(&path)?;
             self.staged_entry = None;
@@ -1215,8 +1197,14 @@ impl KeepassRxActor {
     }
 
     fn restore_draft(&mut self, staged: StagedEdit) {
-        let uuid = staged.edit.uuid;
+        let uuid = staged.edit.uuid();
         let exists = self.entry_snapshot(uuid).is_some();
+        if let Some(edit) = staged.edit.entry_edit()
+            && let Some(group) = edit.new_in
+            && !exists
+        {
+            return self.restore_new_entry_draft(edit.clone(), group);
+        }
         if exists {
             info!("Reopening the unsaved changes of entry {uuid}");
             self.staged_entry = Some(uuid);
@@ -1258,24 +1246,8 @@ impl Handler<SaveEntry> for KeepassRxActor {
             edit: self.with_open_draft(msg.edit),
             ..msg
         };
-        if matches!(msg.credential, SaveCredential::System)
-            && let Some(confirmation) = self.save_authorizer.confirm(AuthPurpose::Save)
-        {
-            return Box::pin(confirmation.into_actor(self).map(move |result, this, ctx| {
-                match result {
-                    Ok(()) => {
-                        let saving = this.begin_save(msg, ctx);
-                        ctx.spawn(saving);
-                    }
-                    Err(err) => {
-                        warn!("System authorization failed: {err}");
-                        this.gui.pinned().borrow().entrySaveCodeRequired();
-                    }
-                }
-            }));
-        }
-
-        self.begin_save(msg, ctx)
+        let system = matches!(msg.credential, SaveCredential::System);
+        self.confirm_then(system, ctx, move |this, ctx| this.begin_save(msg, ctx))
     }
 }
 
@@ -1297,8 +1269,9 @@ impl KeepassRxActor {
             }
         };
 
+        let edit = RxEdit::UpdateEntry(Box::new(msg.edit));
         let staged = StagedEdit {
-            edit: msg.edit.clone(),
+            edit: edit.clone(),
             base_sha256: plan.source.sha256,
             base: self.entry_snapshot(uuid).unwrap_or_default(),
             draft: false,
@@ -1307,10 +1280,12 @@ impl KeepassRxActor {
         info!("Saving entry {uuid}");
 
         Box::pin(
-            self.run_save(plan, msg.edit, Some(staged))
+            self.run_save(plan, edit, Some(staged))
                 .map(move |result, this, ctx| {
                     this.finish_save(ctx);
-                    this.report_save(result, source, uuid);
+                    this.report_save(result, source, |gui| {
+                        gui.entrySaved(QString::from(uuid.to_string()));
+                    });
                 }),
         )
     }
@@ -1318,11 +1293,11 @@ impl KeepassRxActor {
     fn run_save(
         &mut self,
         plan: SavePlan,
-        edit: RxEntryEdit,
+        edit: RxEdit,
         staged: Option<StagedEdit>,
     ) -> impl ActorFuture<Self, Output = Result<SaveOutcome, SaveError>> + 'static {
         self.saving = true;
-        self.staged_entry = Some(edit.uuid);
+        self.staged_entry = Some(edit.uuid());
         {
             let binding = self.gui.pinned();
             let mut gui = binding.borrow_mut();
@@ -1336,7 +1311,6 @@ impl KeepassRxActor {
             backup,
             staged: staged_path,
         } = plan;
-        let edit = RxEdit::UpdateEntry(edit);
         let join_failed = |err: tokio::task::JoinError| SaveError::Edit(err.to_string());
         let staging = self.staging.key().cloned();
 
@@ -1371,7 +1345,7 @@ impl KeepassRxActor {
         &self,
         result: Result<SaveOutcome, SaveError>,
         source: RxSourceFile,
-        uuid: Uuid,
+        done: impl FnOnce(&KeepassRx),
     ) {
         let outcome = match result {
             Ok(outcome) => outcome,
@@ -1406,7 +1380,7 @@ impl KeepassRxActor {
                     gui.borrow().entrySavedWithConflictCopy(name);
                 }
                 gui.borrow().clear_edit_files();
-                gui.borrow().entrySaved(QString::from(uuid.to_string()));
+                done(&gui.borrow());
             }
             Err(err) => {
                 error!("Reloading saved database failed: {err:?}");
@@ -1705,9 +1679,14 @@ impl KeepassRxActor {
 
 impl Handler<OfferStagedEdit> for KeepassRxActor {
     type Result = ();
-    fn handle(&mut self, msg: OfferStagedEdit, _: &mut Self::Context) -> Self::Result {
+    fn handle(&mut self, msg: OfferStagedEdit, ctx: &mut Self::Context) -> Self::Result {
         let staged = match msg.0 {
             Ok(Some(staged)) if staged.draft => return self.restore_draft(staged),
+            Ok(Some(staged)) if self.already_applied(&staged.edit) => {
+                self.discard_staged();
+                ctx.notify(CommitStagingKey);
+                return self.gui.pinned().borrow().databaseOpened();
+            }
             other => other,
         };
         let gui = self.gui.pinned();
@@ -1718,7 +1697,7 @@ impl Handler<OfferStagedEdit> for KeepassRxActor {
                 gui.databaseOpened();
             }
             Ok(Some(staged)) => {
-                let uuid = staged.edit.uuid;
+                let uuid = staged.edit.uuid();
                 let sha256 = self.current_source().map(|source| source.sha256);
                 let current = self.entry_snapshot(uuid);
                 let changed = sha256.map_or(true, |sha256| {
@@ -1726,7 +1705,8 @@ impl Handler<OfferStagedEdit> for KeepassRxActor {
                 });
                 info!("Found an unsaved edit of entry {uuid}");
                 self.staged_entry = Some(uuid);
-                let title = QString::from(staged.edit.title.as_str());
+                let title = self.staged_title(&staged.edit);
+                let kind = RxStagedKind::from(&staged.edit) as i32;
                 let changes = staged
                     .changes()
                     .iter()
@@ -1734,13 +1714,15 @@ impl Handler<OfferStagedEdit> for KeepassRxActor {
                     .collect();
                 gui.stagedChanges.borrow_mut().reset_data(changes);
                 self.pending_restore = Some(staged.edit);
-                gui.stagedEditFound(title, changed, QString::default());
+                gui.stagedEditFound(kind, title, changed, QString::default());
             }
             Err(err) => {
                 warn!("Could not read the unsaved edit: {err}");
                 self.staged_entry = Some(Uuid::nil());
                 gui.stagedChanges.borrow_mut().reset_data(Vec::new());
-                gui.stagedEditFound(QString::default(), false, QString::from(err.to_string()));
+                let kind = RxStagedKind::Update as i32;
+                let error = QString::from(err.to_string());
+                gui.stagedEditFound(kind, QString::default(), false, error);
             }
         }
     }
@@ -1800,7 +1782,7 @@ impl KeepassRxActor {
         }
     }
 
-    fn apply_staged(&mut self, edit: RxEntryEdit) -> ResponseActFuture<Self, ()> {
+    fn apply_staged(&mut self, edit: RxEdit) -> ResponseActFuture<Self, ()> {
         let plan = self
             .stored_master_password
             .borrow()
@@ -1820,7 +1802,7 @@ impl KeepassRxActor {
         };
 
         let source = plan.source.clone();
-        info!("Applying the unsaved edit of entry {}", edit.uuid);
+        info!("Applying the unsaved change of entry {}", edit.uuid());
         Box::pin(
             self.run_save(plan, edit, None)
                 .map(move |result, this, ctx| {

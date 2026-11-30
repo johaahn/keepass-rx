@@ -14,6 +14,9 @@ prebuild:
   - 'tag=$(sha256sum ${ROOT}/keepass-rx/hardened-malloc.h | cut -c1-16); mkdir -p ${BUILD_DIR}; test "$(cat ${BUILD_DIR}/hardened-malloc.tag 2>/dev/null)" = $tag || { cargo +1.91.0 clean --release -p hardened-malloc-sys --target ${ARCH_RUST} --target-dir ${BUILD_DIR} && echo $tag > ${BUILD_DIR}/hardened-malloc.tag; }'
 test: 'cargo test --manifest-path "${ROOT}/Cargo.toml" --workspace'
 image_setup:
+  env:
+    GRID_UNIT_PX: "16"
+    QT_FONT_DPI: "96"
   run:
     - wget https://github.com/EmbarkStudios/cargo-about/releases/download/0.8.2/cargo-about-0.8.2-x86_64-unknown-linux-musl.tar.gz
     - tar zxvf cargo-about-0.8.2-x86_64-unknown-linux-musl.tar.gz

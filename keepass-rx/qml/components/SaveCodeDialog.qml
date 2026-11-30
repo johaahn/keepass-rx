@@ -7,11 +7,13 @@ Dialog {
     property bool rejected: false
     property int triesLeft: 0
     property string entryTitle
+    property string prompt: i18n.tr("Enter your passcode to save the changes to %1.").arg(entryTitle)
+    property string actionText: i18n.tr("Save")
 
     signal confirmed(string code)
 
     title: i18n.tr("Unlock to Save")
-    text: i18n.tr("Enter your passcode to save the changes to %1.").arg(entryTitle) + "\n\n" + i18n.tr(
+    text: prompt + "\n\n" + i18n.tr(
         "The passcode is the first five characters of the database " +
             "password (or the whole password if less than five characters)."
     )
@@ -43,7 +45,7 @@ Dialog {
     }
 
     Button {
-        text: i18n.tr("Save")
+        text: codeDialogue.actionText
         color: theme.palette.normal.positive
         enabled: codeField.text.length > 0
         onClicked: codeDialogue.confirm()

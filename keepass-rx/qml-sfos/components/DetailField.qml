@@ -64,7 +64,7 @@ ListItem {
 
     menu: ContextMenu {
         MenuItem {
-            text: Tr.tr("Copy to clipboard")
+            text: Tr.tr("Copy to Clipboard")
             onClicked: field.copy()
         }
         MenuItem {

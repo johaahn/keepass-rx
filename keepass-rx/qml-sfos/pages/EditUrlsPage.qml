@@ -58,12 +58,12 @@ Page {
 
             menu: ContextMenu {
                 MenuItem {
-                    text: Tr.tr("Move up")
+                    text: Tr.tr("Move Up")
                     visible: index > 0
                     onClicked: urlModel.moveRow(index, index - 1)
                 }
                 MenuItem {
-                    text: Tr.tr("Move down")
+                    text: Tr.tr("Move Down")
                     visible: index < urlModel.count - 1
                     onClicked: urlModel.moveRow(index, index + 1)
                 }

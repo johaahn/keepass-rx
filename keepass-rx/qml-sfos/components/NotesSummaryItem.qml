@@ -26,7 +26,7 @@ BackgroundItem {
 
         Label {
             width: parent.width
-            text: notesItem.modified ? Tr.tr("Notes (modified)") : Tr.tr("Notes")
+            text: notesItem.modified ? Tr.tr("Notes (Modified)") : Tr.tr("Notes")
             font.pixelSize: Theme.fontSizeSmall
             color: notesItem.highlighted || notesItem.modified
                 ? Theme.secondaryHighlightColor

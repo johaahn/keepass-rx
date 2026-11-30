@@ -8,6 +8,8 @@ import "../components"
 Page {
     id: editEntryPage
     property string entryUuid
+    property string groupUuid
+    readonly property bool isNew: groupUuid !== ""
     property var entry: null
     property bool requested: false
     property bool saveRequested: false
@@ -213,7 +215,11 @@ Page {
     onActiveChanged: {
         if (active && !requested) {
             requested = true;
-            keepassrx.getEntryForEdit(entryUuid);
+            if (isNew) {
+                keepassrx.getNewEntryForEdit(entryUuid, groupUuid);
+            } else {
+                keepassrx.getEntryForEdit(entryUuid);
+            }
         }
     }
 
@@ -227,7 +233,7 @@ Page {
     }
 
     header: PageHeader {
-        title: i18n.tr("Edit Entry")
+        title: isNew ? i18n.tr("New Entry") : i18n.tr("Edit Entry")
 
         leadingActionBar.actions: [
             Action {
@@ -253,8 +259,20 @@ Page {
                 iconName: "add"
                 enabled: entry !== null && !keepassrx.saving
                 onTriggered: editEntryPage.addField()
+            },
+            Action {
+                id: deleteAction
+                name: "Delete"
+                text: i18n.tr("Delete")
+                iconName: "delete"
+                visible: !isNew
+                enabled: entry !== null && !keepassrx.saving
+                onTriggered: deletion.ask()
             }
         ]
+        trailingActionBar.delegate: HeaderActionButton {
+            negative: modelData === deleteAction
+        }
     }
 
     Connections {
@@ -322,6 +340,13 @@ Page {
                 conflict: conflict
             });
         }
+    }
+
+    DeleteEntryAction {
+        id: deletion
+        entryUuid: editEntryPage.entryUuid
+        entryTitle: entry && entry.title || i18n.tr("Untitled Entry")
+        onFinished: pageStack.removePages(pageStack.primaryPage)
     }
 
     EntryEditState {
@@ -406,7 +431,7 @@ Page {
         id: codeDialog
 
         SaveCodeDialog {
-            entryTitle: entry.title
+            entryTitle: titleText || i18n.tr("Untitled Entry")
             onConfirmed: editEntryPage.submit(code)
         }
     }

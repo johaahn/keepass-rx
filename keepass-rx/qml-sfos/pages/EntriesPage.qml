@@ -17,8 +17,11 @@ Page {
 
     property string containerUuid: ""
     property string containerTitle: ""
+    property string containerNotes: ""
+    property string containerIcon: ""
     property bool isViewRoot: containerUuid.length === 0
     property string searchTerm: ""
+    readonly property string viewMode: keepassrx.viewMode
     property bool loaded: false
     property string publicDatabaseName: ""
 
@@ -28,11 +31,11 @@ Page {
 
     function viewLabel(mode) {
         switch (mode) {
-        case "Templates": return Tr.tr("Special categories");
-        case "Totp": return Tr.tr("2FA codes");
+        case "Templates": return Tr.tr("Special Categories");
+        case "Totp": return Tr.tr("2FA Codes");
         case "Tags": return Tr.tr("Tags");
-        case "SavedSearches": return Tr.tr("Saved searches");
-        default: return Tr.tr("All entries");
+        case "SavedSearches": return Tr.tr("Saved Searches");
+        default: return Tr.tr("All Entries");
         }
     }
 
@@ -148,7 +151,9 @@ Page {
                 entryHasNotes: entry.hasNotes === true,
                 entryHasTotp: entry.hasTotp === true,
                 entryCustomFields: entry.customFields ? entry.customFields : null,
-                entryIconUrl: entry.iconPath ? entry.iconPath : ""
+                entryIconPath: entry.iconPath ? entry.iconPath : "",
+                entryIconBuiltin: entry.iconBuiltin === true,
+                entryInRecycleBin: entry.inRecycleBin === true
             });
         }
     }
@@ -175,8 +180,15 @@ Page {
             anchors { top: parent.top; left: parent.left }
             width: parent.width
             title: entriesPage.headerTitle()
+            leftMargin: containerImage.titleMargin
             titleColor: Theme.highlightColor
-            description: entriesPage.isViewRoot ? entriesPage.viewLabel(keepassrx.viewMode) : ""
+            description: entriesPage.isViewRoot ? entriesPage.viewLabel(entriesPage.viewMode) : entriesPage.containerNotes
+
+            HeaderIcon {
+                id: containerImage
+                header: pageHeader
+                source: entriesPage.containerIcon
+            }
         }
 
         SearchField {
@@ -220,6 +232,14 @@ Page {
                 text: Tr.tr("Settings")
                 onClicked: pageStack.push(Qt.resolvedUrl("SettingsPage.qml"))
             }
+            MenuItem {
+                text: Tr.tr("New Entry")
+                visible: keepassrx.canEdit && keepassrx.viewMode == 'All'
+                onClicked: pageStack.push(Qt.resolvedUrl("EditEntryPage.qml"), {
+                    entryUuid: keepassrx.newEntryUuid(),
+                    groupUuid: entriesPage.currentUuid()
+                })
+            }
         }
 
         ViewPlaceholder {
@@ -232,7 +252,9 @@ Page {
             uuid: entryUuid
             onGroupActivated: pageStack.push(Qt.resolvedUrl("EntriesPage.qml"), {
                 containerUuid: uuid,
-                containerTitle: title
+                containerTitle: title,
+                containerNotes: notes,
+                containerIcon: iconSource
             })
             onEntryActivated: keepassrx.getSingleEntry(uuid)
         }

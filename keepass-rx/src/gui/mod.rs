@@ -24,6 +24,7 @@ pub(crate) mod actor;
 mod actor_tests;
 pub(crate) mod colors;
 mod edit_files;
+pub mod enum_singletons;
 pub(crate) mod field_values;
 pub(crate) mod instructions;
 #[cfg(feature = "sailfish")]
@@ -225,14 +226,30 @@ pub struct KeepassRx {
             self.get_entry_for_edit(entry_uuid);
         }
     ),
-    getIconChoices: qt_method!(
-        fn getIconChoices(&self) {
-            self.get_icon_choices();
-        }
-    ),
     saveEntry: qt_method!(
         fn saveEntry(&self, entry_uuid: QString, values: QVariantMap, credential: QString) {
             self.save_entry(entry_uuid, values, credential);
+        }
+    ),
+
+    newEntryUuid: qt_method!(
+        fn newEntryUuid(&self) -> QString {
+            QString::from(Uuid::new_v4().to_string())
+        }
+    ),
+    getNewEntryForEdit: qt_method!(
+        fn getNewEntryForEdit(&self, entry_uuid: QString, group_uuid: QString) {
+            self.get_new_entry_for_edit(entry_uuid, group_uuid);
+        }
+    ),
+    deleteEntry: qt_method!(
+        fn deleteEntry(&self, entry_uuid: QString, permanent: bool, credential: QString) {
+            self.delete_entry(entry_uuid, permanent, credential);
+        }
+    ),
+    restoreEntry: qt_method!(
+        fn restoreEntry(&self, entry_uuid: QString, credential: QString) {
+            self.restore_entry(entry_uuid, credential);
         }
     ),
 
@@ -293,8 +310,9 @@ pub struct KeepassRx {
     savingChanged: qt_signal!(),
     saveAuthMethodChanged: qt_signal!(),
     entryForEditReceived: qt_signal!(entry: QVariantMap),
-    iconChoicesReceived: qt_signal!(choices: QVariantMap),
     entrySaved: qt_signal!(entryUuid: QString),
+    entryDeleted: qt_signal!(entryUuid: QString),
+    entryRestored: qt_signal!(entryUuid: QString),
     entrySavedWithConflictCopy: qt_signal!(fileName: QString),
     entrySaveFailed: qt_signal!(message: QString, conflict: bool),
     entrySaveAuthRejected: qt_signal!(left: i32),
@@ -304,10 +322,11 @@ pub struct KeepassRx {
     unlockCodeRequired: qt_signal!(),
     unlockAuthRejected: qt_signal!(left: i32),
     entryEditInvalid: qt_signal!(problems: QVariantList),
-    stagedEditFound: qt_signal!(title: QString, entryChanged: bool, error: QString),
+    stagedEditFound: qt_signal!(kind: i32, title: QString, entryChanged: bool, error: QString),
     stagedChanges: qt_property!(RefCell<SimpleListModel<RxUiStagedChange>>; CONST),
     stagedEditFailed: qt_signal!(message: QString),
     stagedDraftFound: qt_signal!(entryUuid: QString),
+    stagedNewDraftFound: qt_signal!(entryUuid: QString, groupUuid: QString),
     screenLocked: qt_signal!(),
 
     // data signals
@@ -536,28 +555,6 @@ impl KeepassRx {
             }
             Err(err) => self.errorReceived(format!("{}", err)),
         }
-    }
-
-    #[with_executor]
-    fn save_entry(&self, entry_uuid: QString, values: QVariantMap, credential: QString) {
-        let problems = entry_edit_problems(values.clone());
-        if problems.len() > 0 {
-            self.entryEditInvalid(problems);
-            return;
-        }
-        match save_entry_message(&entry_uuid, values, &credential, &self.edit_files.borrow()) {
-            Ok(message) => {
-                actix::spawn(self.actor_ref().send(message));
-            }
-            Err(message) => self.entrySaveFailed(QString::from(message), false),
-        }
-    }
-
-    #[with_executor]
-    pub fn getTotp(&self, entry_uuid: QString) {
-        let entry_uuid = entry_uuid.to_string();
-        let actor = self.actor_ref();
-        actix::spawn(actor.send(GetTotp { entry_uuid }));
     }
 
     #[with_executor]

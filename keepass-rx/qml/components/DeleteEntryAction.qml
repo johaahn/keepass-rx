@@ -1,0 +1,60 @@
+import QtQuick 2.12
+import Lomiri.Components 1.3
+import Lomiri.Components.Popups 1.3
+import keepassrx 1.0
+
+EntryChange {
+    id: deletion
+    property bool permanent: false
+
+    codeTitle: i18n.tr("Unlock to Delete")
+    prompt: i18n.tr("Enter your passcode to delete %1.").arg(entryTitle)
+    actionText: i18n.tr("Delete")
+    failureTitle: i18n.tr("Could Not Delete Entry")
+    onSubmitted: keepassrx.deleteEntry(entryUuid, permanent, code)
+
+    function ask() {
+        permanent = deletedEntry.deletesPermanently();
+        PopupUtils.open(confirmDialog, deletion);
+    }
+
+    RxUiEntry {
+        id: deletedEntry
+        entryUuid: deletion.entryUuid
+        app: AppState
+    }
+
+    Connections {
+        target: keepassrx
+
+        function onEntryDeleted(deletedUuid) {
+            deletion.finish(deletedUuid);
+        }
+    }
+
+    Component {
+        id: confirmDialog
+
+        Dialog {
+            id: confirmDialogue
+            title: i18n.tr("Delete Entry?")
+            text: deletion.permanent
+                ? i18n.tr("%1 will be deleted permanently. This cannot be undone.").arg(deletion.entryTitle)
+                : i18n.tr("%1 will be moved to the recycle bin.").arg(deletion.entryTitle)
+
+            Button {
+                text: i18n.tr("Delete")
+                color: theme.palette.normal.negative
+                onClicked: {
+                    PopupUtils.close(confirmDialogue);
+                    deletion.start();
+                }
+            }
+
+            Button {
+                text: i18n.tr("Cancel")
+                onClicked: PopupUtils.close(confirmDialogue)
+            }
+        }
+    }
+}

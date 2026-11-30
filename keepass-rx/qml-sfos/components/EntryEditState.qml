@@ -30,13 +30,14 @@ Item {
     }
 
     function iconSource(choice) {
-        if (!choice || !choice.path) {
-            return Qt.resolvedUrl("../../assets/placeholder.png");
-        }
-        return choice.kind === "builtin" ? Qt.resolvedUrl("../../assets/icons/" + choice.path) : choice.path;
+        return choice && applicationWindow.iconSource(choice.path, choice.kind === "builtin")
+            || Qt.resolvedUrl("../../assets/placeholder.png");
     }
 
     function collect(values) {
+        if (entry && entry.newIn) {
+            values.newIn = entry.newIn;
+        }
         values.urls = urls;
         values.tags = tagList.line();
         values.expires = expires;

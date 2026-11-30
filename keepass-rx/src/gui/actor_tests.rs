@@ -3,7 +3,7 @@ use actix::prelude::*;
 use keepass::DatabaseKey;
 use keepass::db::EntryId;
 use qmeta_async::with_executor;
-use qmetaobject::{QObjectBox, QString, QmlEngine};
+use qmetaobject::{QObjectBox, QString, QStringList, QmlEngine};
 use secstr::SecUtf8;
 use std::cell::RefCell;
 use std::fs;
@@ -13,15 +13,19 @@ use std::time::Duration;
 use uuid::Uuid;
 
 use super::actor::{
-    CheckLockingStatus, EncryptMasterPassword, KeepassRxActor, OpenDatabase, SaveCredential,
-    SaveEntry, StoreMasterPassword,
+    ChangeEntry, CheckLockingStatus, CloseDatabase, DiscardDraft, EncryptMasterPassword,
+    GetEntries, KeepassRxActor, OpenDatabase, ResolveStagedEdit, SaveCredential, SaveDraft,
+    SaveEntry, StagedChoice, StoreMasterPassword,
 };
+use super::enum_singletons::RxStagedKind;
 use super::settings::SettingsBridge;
 use super::utils::imported_databases_path;
 use super::{KeepassRx, RxDbType};
 use crate::app::AppState;
 use crate::rx::open::read_database;
-use crate::rx::{RxEntryEdit, RxSourceFile};
+use crate::rx::{
+    RxEdit, RxEntryDelete, RxEntryEdit, RxEntryRestore, RxSourceFile, new_entry_values,
+};
 
 const FIXTURE: &str = "test_db_kdbx4_with_password_argon2.kdbx";
 const PASSWORD: &str = "demopass";
@@ -37,6 +41,13 @@ struct Observed {
     saved_events: Vec<String>,
     lockout_events: Vec<String>,
     saved_password: Option<String>,
+    created_events: Vec<String>,
+    deleted_events: Vec<String>,
+    listed_events: Vec<String>,
+    restored_events: Vec<String>,
+    failed_delete_events: Vec<String>,
+    failed_delete_applied: bool,
+    draft_events: Vec<String>,
     backup_is_original: bool,
     gui_saving_after: bool,
 }
@@ -58,6 +69,11 @@ fn connect_signals(gui: &Rc<QObjectBox<KeepassRx>>, events: &Events) {
     let mut rejected = record(events, "entrySaveAuthRejected:");
     let mut limit = record(events, "codeLimitReached");
     let mut locking = record(events, "lockingStatus:");
+    let mut deleted = record(events, "entryDeleted");
+    let mut restored = record(events, "entryRestored");
+    let mut listed = record(events, "entriesReceived:");
+    let mut draft = record(events, "stagedNewDraftFound");
+    let mut offered = record(events, "stagedEditFound:");
     let mut failed = record(events, "entrySaveFailed");
     let mut opened = record(events, "databaseOpened");
 
@@ -90,6 +106,33 @@ fn connect_signals(gui: &Rc<QObjectBox<KeepassRx>>, events: &Events) {
             object,
             borrowed.entrySaveFailed.to_cpp_representation(&*borrowed),
             move |_: &QString, _: &bool| failed(String::new()),
+        );
+        connect(
+            object,
+            borrowed.entryDeleted.to_cpp_representation(&*borrowed),
+            move |_: &QString| deleted(String::new()),
+        );
+        connect(
+            object,
+            borrowed.entryRestored.to_cpp_representation(&*borrowed),
+            move |_: &QString| restored(String::new()),
+        );
+        connect(
+            object,
+            borrowed.entriesReceived.to_cpp_representation(&*borrowed),
+            move |entries: &QStringList| listed(entries.len().to_string()),
+        );
+        connect(
+            object,
+            borrowed
+                .stagedNewDraftFound
+                .to_cpp_representation(&*borrowed),
+            move |_: &QString, _: &QString| draft(String::new()),
+        );
+        connect(
+            object,
+            borrowed.stagedEditFound.to_cpp_representation(&*borrowed),
+            move |kind: &i32, _: &QString, _: &bool, _: &QString| offered(kind.to_string()),
         );
         connect(
             object,
@@ -134,6 +177,123 @@ where
         .await
         .map_err(|_| format!("{name} timed out"))?
         .map_err(|err| format!("{name} mailbox error: {err}"))
+}
+
+fn new_entry_edit(app_state: &Rc<QObjectBox<AppState>>) -> Result<RxEntryEdit, String> {
+    let app_state = app_state.pinned();
+    let app_state = app_state.borrow();
+    let db = app_state.curr_db_ref().map_err(|err| err.to_string())?;
+    let uuid = Uuid::new_v4();
+    let mut edit =
+        RxEntryEdit::from_values(uuid, &new_entry_values(uuid, db.root_group().uuid))
+            .map_err(|err| format!("{err:?}"))?;
+    edit.title = SecretText::from("New");
+    Ok(edit)
+}
+
+async fn create_delete_and_restore(
+    addr: &Addr<KeepassRxActor>,
+    app_state: &Rc<QObjectBox<AppState>>,
+    events: &Events,
+) -> Result<[Vec<String>; 4], String> {
+    let edit = new_entry_edit(app_state)?;
+    let uuid = edit.uuid;
+    let credential = || SaveCredential::from_input(SHORT_CODE);
+    let save = SaveEntry {
+        edit,
+        credential: credential(),
+    };
+    step("create", addr.send(save)).await?;
+    let created = std::mem::take(&mut *events.borrow_mut());
+
+    let delete = ChangeEntry {
+        edit: RxEdit::DeleteEntry(RxEntryDelete {
+            uuid,
+            permanent: false,
+        }),
+        credential: credential(),
+    };
+    step("delete", addr.send(delete)).await?;
+    let deleted = std::mem::take(&mut *events.borrow_mut());
+
+    let search = || GetEntries {
+        container_uuid: None,
+        search_term: Some("New".into()),
+    };
+    step("search", addr.send(search())).await?;
+    let listed = std::mem::take(&mut *events.borrow_mut());
+
+    let restore = ChangeEntry {
+        edit: RxEdit::RestoreEntry(RxEntryRestore { uuid }),
+        credential: credential(),
+    };
+    step("restore", addr.send(restore)).await?;
+    step("search again", addr.send(search())).await?;
+    let restored = std::mem::take(&mut *events.borrow_mut());
+    Ok([created, deleted, listed, restored])
+}
+
+async fn reopen(addr: &Addr<KeepassRxActor>, events: &Events) -> Result<Vec<String>, String> {
+    let _ = step("close", addr.send(CloseDatabase)).await?;
+    let store = StoreMasterPassword {
+        master_password: SecUtf8::from(PASSWORD),
+    };
+    step("store again", addr.send(store)).await?;
+    events.borrow_mut().clear();
+    let open = OpenDatabase {
+        db_name: FIXTURE.to_string(),
+        db_type: RxDbType::Imported,
+    };
+    step("reopen", addr.send(open))
+        .await?
+        .map_err(|err| err.to_string())?;
+    step("locking status", addr.send(CheckLockingStatus)).await?;
+    Ok(std::mem::take(&mut *events.borrow_mut()))
+}
+
+async fn apply_failed_delete(
+    addr: &Addr<KeepassRxActor>,
+    app_state: &Rc<QObjectBox<AppState>>,
+    events: &Events,
+    db_path: &Path,
+) -> Result<(Vec<String>, bool), String> {
+    let uuid = first_entry_edit(app_state)?.uuid;
+    let delete = || ChangeEntry {
+        edit: RxEdit::DeleteEntry(RxEntryDelete {
+            uuid,
+            permanent: false,
+        }),
+        credential: SaveCredential::from_input(SHORT_CODE),
+    };
+    step("encrypt", addr.send(EncryptMasterPassword)).await?;
+    events.borrow_mut().clear();
+    let bytes = fs::read(db_path).map_err(|err| err.to_string())?;
+    fs::write(db_path, b"changed").map_err(|err| err.to_string())?;
+    step("failing delete", addr.send(delete())).await?;
+    fs::write(db_path, bytes).map_err(|err| err.to_string())?;
+    step("blocked delete", addr.send(delete())).await?;
+    let mut seen = std::mem::take(&mut *events.borrow_mut());
+
+    seen.extend(reopen(addr, events).await?);
+    let apply = ResolveStagedEdit(StagedChoice::Apply);
+    step("apply", addr.send(apply)).await?;
+    let app_state = app_state.pinned();
+    let app_state = app_state.borrow();
+    let db = app_state.curr_db_ref().map_err(|err| err.to_string())?;
+    Ok((seen, db.in_recycle_bin(uuid)))
+}
+
+async fn reopen_with_draft(
+    addr: &Addr<KeepassRxActor>,
+    app_state: &Rc<QObjectBox<AppState>>,
+    events: &Events,
+) -> Result<Vec<String>, String> {
+    let draft = new_entry_edit(app_state)?;
+    let uuid = draft.uuid;
+    step("draft", addr.send(SaveDraft(draft))).await?;
+    let reopened = reopen(addr, events).await?;
+    step("discard", addr.send(DiscardDraft(uuid))).await?;
+    Ok(reopened)
 }
 
 async fn drive(
@@ -204,6 +364,19 @@ async fn drive(
     let saved_events = std::mem::take(&mut *events.borrow_mut());
 
     events.borrow_mut().clear();
+    let backup_is_original = fs::read(&backup_path).is_ok_and(|bytes| bytes == original);
+    let [
+        created_events,
+        deleted_events,
+        listed_events,
+        restored_events,
+    ] = create_delete_and_restore(&addr, &app_state, &events).await?;
+    let draft_events = reopen_with_draft(&addr, &app_state, &events).await?;
+    let (failed_delete_events, failed_delete_applied) =
+        apply_failed_delete(&addr, &app_state, &events, &db_path).await?;
+    let encrypt = EncryptMasterPassword;
+    step("encrypt again", addr.send(encrypt)).await?;
+    events.borrow_mut().clear();
     for _ in 0..3 {
         step(
             "save with wrong code again",
@@ -217,7 +390,6 @@ async fn drive(
     step("check locking status", addr.send(CheckLockingStatus)).await?;
     let lockout_events = std::mem::take(&mut *events.borrow_mut());
 
-    let backup_is_original = fs::read(&backup_path).is_ok_and(|bytes| bytes == original);
     let saved_password = password_on_disk(&db_path, uuid)?;
     let gui_saving_after = gui.pinned().borrow().saving;
 
@@ -227,6 +399,13 @@ async fn drive(
         saved_events,
         lockout_events,
         saved_password,
+        created_events,
+        deleted_events,
+        listed_events,
+        restored_events,
+        failed_delete_events,
+        failed_delete_applied,
+        draft_events,
         backup_is_original,
         gui_saving_after,
     })
@@ -309,6 +488,29 @@ fn saving_after_the_password_is_encrypted_works() {
         ]
     );
     assert_eq!(observed.saved_password.as_deref(), Some(NEW_PASSWORD));
+    assert_eq!(observed.created_events, vec!["entrySaved"]);
+    assert_eq!(observed.deleted_events, vec!["entryDeleted"]);
+    assert_eq!(
+        observed.failed_delete_events[..3],
+        [
+            "entrySaveFailed".to_string(),
+            "entrySaveFailed".to_string(),
+            format!("stagedEditFound:{}", RxStagedKind::Delete as i32),
+        ]
+    );
+    assert!(observed.failed_delete_applied);
+    assert_eq!(observed.listed_events, vec!["entriesReceived:0"]);
+    assert_eq!(
+        observed.restored_events,
+        vec!["entryRestored", "entriesReceived:1"]
+    );
+    assert!(
+        observed
+            .draft_events
+            .starts_with(&["databaseOpened".into(), "stagedNewDraftFound".into()]),
+        "{:?}",
+        observed.draft_events
+    );
     assert!(observed.backup_is_original);
     assert!(!observed.gui_saving_after);
 }

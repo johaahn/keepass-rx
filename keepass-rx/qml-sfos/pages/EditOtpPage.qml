@@ -76,7 +76,7 @@ Page {
         PullDownMenu {
             visible: otpPage.settings.present === true
             MenuItem {
-                text: Tr.tr("Remove code")
+                text: Tr.tr("Remove Code")
                 onClicked: remorse.execute(Tr.tr("Removing code"), function () {
                     otpPage.editor.otp = { present: false };
                     otpPage.editor.otpEdited = true;
@@ -91,7 +91,7 @@ Page {
             width: flick.width
 
             PageHeader {
-                title: Tr.tr("Two-factor code")
+                title: Tr.tr("Two-Factor Code")
             }
 
             Label {
@@ -125,7 +125,7 @@ Page {
             PasswordField {
                 id: secretField
                 width: parent.width
-                label: Tr.tr("Setup key")
+                label: Tr.tr("Setup Key")
                 placeholderText: Tr.tr("Key or otpauth:// link")
                 description: otpPage.linkError !== "" ? otpPage.linkError
                     : Tr.tr("Enter the key the service shows when you turn on two-factor login, or paste its otpauth:// link.")
@@ -174,7 +174,7 @@ Page {
 
             ExpandingSection {
                 id: advanced
-                title: Tr.tr("Advanced settings")
+                title: Tr.tr("Advanced Settings")
                 visible: otpPage.settings.kind !== "steam"
 
                 content.sourceComponent: Column {
@@ -194,7 +194,7 @@ Page {
 
                     TextField {
                         width: parent.width
-                        label: Tr.tr("Period in seconds")
+                        label: Tr.tr("Period in Seconds")
                         placeholderText: "30"
                         inputMethodHints: Qt.ImhDigitsOnly
                         validator: IntValidator { bottom: 1; top: 3600 }

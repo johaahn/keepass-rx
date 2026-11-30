@@ -14,11 +14,14 @@ use secstr::SecUtf8;
 use zeroize::Zeroizing;
 
 use super::actor::{
-    DiscardDraft, GetEntryForEdit, GetIconChoices, ResolveStagedEdit, SaveCredential,
-    SaveDraft, SaveEntry, StagedChoice,
+    ChangeEntry, DiscardDraft, GetEntryForEdit, GetNewEntryForEdit, ResolveStagedEdit,
+    SaveCredential, SaveDraft, SaveEntry, StagedChoice,
 };
 use super::{KeepassRx, RxDbType};
-use crate::rx::{EditFiles, RxEntryEdit, edit_values_from_map, validate_edit_values};
+use crate::rx::{
+    EditFiles, RxEdit, RxEntryDelete, RxEntryEdit, RxEntryRestore, edit_values_from_map,
+    validate_edit_values,
+};
 use qmetaobject::{QDate, QDateTime, QString, QTime, QVariant, QVariantList, QVariantMap};
 
 #[cfg(not(feature = "sailfish"))]
@@ -146,7 +149,10 @@ pub fn entry_edit_problems(values: QVariantMap) -> QVariantList {
             let (part, index) = match (problem.part, problem.index) {
                 ("field", Some(index)) => ("name", i32::try_from(index).ok()?),
                 ("field", None) => return None,
-                (part, index) => (part, index.and_then(|i| i32::try_from(i).ok()).unwrap_or(-1)),
+                (part, index) => (
+                    part,
+                    index.and_then(|i| i32::try_from(i).ok()).unwrap_or(-1),
+                ),
             };
             let mut map = QVariantMap::default();
             map.insert("index".into(), QVariant::from(index));
@@ -210,8 +216,73 @@ impl KeepassRx {
         }
     }
 
-    pub(super) fn get_icon_choices(&self) {
-        actix::spawn(self.actor_ref().send(GetIconChoices));
+    #[with_executor]
+    pub(super) fn get_new_entry_for_edit(&self, entry_uuid: QString, group_uuid: QString) {
+        let parse = |uuid: QString| Uuid::from_str(&uuid.to_string());
+        match (parse(entry_uuid), parse(group_uuid)) {
+            (Ok(entry_uuid), Ok(group_uuid)) => {
+                actix::spawn(self.actor_ref().send(GetNewEntryForEdit {
+                    entry_uuid,
+                    group_uuid,
+                }));
+            }
+            (Err(err), _) | (_, Err(err)) => self.errorReceived(err.to_string()),
+        }
+    }
+
+    #[with_executor]
+    fn change_entry(
+        &self,
+        entry_uuid: QString,
+        credential: QString,
+        edit: impl FnOnce(Uuid) -> RxEdit,
+    ) {
+        match Uuid::from_str(&entry_uuid.to_string()) {
+            Ok(uuid) => {
+                actix::spawn(self.actor_ref().send(ChangeEntry {
+                    edit: edit(uuid),
+                    credential: SaveCredential::from_input(&credential.to_string()),
+                }));
+            }
+            Err(err) => self.entrySaveFailed(QString::from(err.to_string()), false),
+        }
+    }
+
+    pub(super) fn delete_entry(
+        &self,
+        entry_uuid: QString,
+        permanent: bool,
+        credential: QString,
+    ) {
+        self.change_entry(entry_uuid, credential, |uuid| {
+            RxEdit::DeleteEntry(RxEntryDelete { uuid, permanent })
+        });
+    }
+
+    pub(super) fn restore_entry(&self, entry_uuid: QString, credential: QString) {
+        self.change_entry(entry_uuid, credential, |uuid| {
+            RxEdit::RestoreEntry(RxEntryRestore { uuid })
+        });
+    }
+
+    #[with_executor]
+    pub(super) fn save_entry(
+        &self,
+        entry_uuid: QString,
+        values: QVariantMap,
+        credential: QString,
+    ) {
+        let problems = entry_edit_problems(values.clone());
+        if problems.len() > 0 {
+            self.entryEditInvalid(problems);
+            return;
+        }
+        match save_entry_message(&entry_uuid, values, &credential, &self.edit_files.borrow()) {
+            Ok(message) => {
+                actix::spawn(self.actor_ref().send(message));
+            }
+            Err(message) => self.entrySaveFailed(QString::from(message), false),
+        }
     }
 
     pub(super) fn save_draft(&self, entry_uuid: QString, values: QVariantMap) {

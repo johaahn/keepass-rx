@@ -238,7 +238,7 @@ pub fn unchanged_edit(db: &Database, uuid: Uuid) -> RxEntryEdit {
 pub fn password_edit(db: &Database, uuid: Uuid, password: &str) -> RxEdit {
     let mut edit = unchanged_edit(db, uuid);
     edit.password = Some(s(password));
-    RxEdit::UpdateEntry(edit)
+    RxEdit::UpdateEntry(Box::new(edit))
 }
 
 pub fn password_of(db: &Database, uuid: Uuid) -> String {

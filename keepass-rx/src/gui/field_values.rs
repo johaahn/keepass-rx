@@ -6,7 +6,7 @@ use qmetaobject::QString;
 use uuid::Uuid;
 
 use super::KeepassRx;
-use super::actor::GetFieldValue;
+use super::actor::{GetFieldValue, GetTotp};
 
 cpp! {{
     #include <QtGui/QClipboard>
@@ -60,6 +60,13 @@ impl KeepassRx {
             }
             Err(err) => self.errorReceived(format!("{}", err)),
         }
+    }
+
+    #[with_executor]
+    pub fn getTotp(&self, entry_uuid: QString) {
+        let entry_uuid = entry_uuid.to_string();
+        let actor = self.actor_ref();
+        actix::spawn(actor.send(GetTotp { entry_uuid }));
     }
 
     pub fn clearClipboard(&self) {

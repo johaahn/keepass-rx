@@ -8,6 +8,7 @@ use uuid::Uuid;
 use crate::app::AppState;
 use crate::gui::RxViewMode;
 use crate::rx::virtual_hierarchy::{VirtualHierarchy, VirtualHierarchyType};
+use crate::rx::{RxContainedRef, RxIcon};
 
 use crate::gui::instructions::get_instructions;
 
@@ -27,12 +28,16 @@ pub struct RxUiContainerStack {
     /// the stack.
     containerUuid: qt_property!(QString; READ get_current_container NOTIFY containerChanged),
     containerName: qt_property!(QString; NOTIFY containerNameChanged),
+    containerNotes: qt_property!(QString; READ container_notes NOTIFY containerChanged),
+    iconPath: qt_property!(QString; READ container_icon_path NOTIFY iconChanged),
+    iconBuiltin: qt_property!(bool; READ container_icon_builtin NOTIFY iconChanged),
     instructions: qt_property!(QString; NOTIFY instructionsChanged),
     isAtRoot: qt_property!(bool; READ is_at_root NOTIFY isAtRootChanged),
 
     // Signals
     containerChanged: qt_signal!(container_uuid: QString),
     containerNameChanged: qt_signal!(),
+    iconChanged: qt_signal!(),
     instructionsChanged: qt_signal!(),
     isAtRootChanged: qt_signal!(),
     viewModeChanged: qt_signal!(value: RxViewMode),
@@ -61,6 +66,7 @@ impl RxUiContainerStack {
             .unwrap_or_default();
 
         self.containerChanged(self.containerUuid.clone());
+        self.iconChanged();
         self.containerNameChanged();
         self.instructionsChanged();
         self.isAtRootChanged();
@@ -101,8 +107,34 @@ impl RxUiContainerStack {
             .unwrap_or_default()
     }
 
+    fn with_container<T>(&self, read: impl FnOnce(&RxContainedRef<'_>) -> T) -> Option<T> {
+        let app_state = self._app.as_pinned()?;
+        let app_state = app_state.borrow();
+        let view = app_state.curr_view_ref()?;
+        let container = view.get(*self.container_stack.last()?)?;
+        Some(read(&container))
+    }
+
+    fn container_notes(&self) -> QString {
+        self.with_container(|container| QString::from(container.notes_line()))
+            .unwrap_or_default()
+    }
+
+    fn container_icon_path(&self) -> QString {
+        self.with_container(|container| container.icon().and_then(RxIcon::icon_path))
+            .flatten()
+            .map(QString::from)
+            .unwrap_or_default()
+    }
+
+    fn container_icon_builtin(&self) -> bool {
+        self.with_container(|container| container.icon().is_some_and(RxIcon::is_builtin))
+            .unwrap_or_default()
+    }
+
     pub fn refresh(&self) {
-        self.containerChanged(self.containerUuid.clone());
+        self.containerChanged(self.get_current_container());
+        self.iconChanged();
         self.containerNameChanged();
         self.isAtRootChanged();
         self.instructionsChanged();
@@ -118,6 +150,7 @@ impl RxUiContainerStack {
         if let Some(container) = view.get(new_uuid) {
             self.container_stack.push(container.uuid());
             self.containerChanged(container_uuid);
+            self.iconChanged();
 
             let container_name = QString::from(container.name().as_ref());
 
@@ -157,6 +190,7 @@ impl RxUiContainerStack {
             // property.
             if new_uuid != prev_container_uuid {
                 self.containerChanged(QString::from(new_uuid.to_string()));
+                self.iconChanged();
             }
 
             let container_name = QString::from(

@@ -36,7 +36,7 @@ fn renaming_a_custom_field_keeps_its_protected_flag() {
         value: Some(s("1234")),
         protected: true,
     });
-    vault.save_now(&RxEdit::UpdateEntry(add));
+    vault.save_now(&RxEdit::UpdateEntry(Box::new(add)));
 
     let raw = vault.reopen_raw();
     let mut rename = unchanged_edit(&raw, uuid);
@@ -45,7 +45,7 @@ fn renaming_a_custom_field_keeps_its_protected_flag() {
             field.name = "Code".into();
         }
     }
-    vault.save_now(&RxEdit::UpdateEntry(rename));
+    vault.save_now(&RxEdit::UpdateEntry(Box::new(rename)));
 
     let after = vault.reopen_raw();
     let entry = after.entry(EntryId::from_uuid(uuid)).expect("entry");
@@ -65,7 +65,7 @@ fn unknown_entry_aborts_the_save() {
     let err = vault
         .save(
             &vault.source(),
-            Some(&RxEdit::UpdateEntry(edit)),
+            Some(&RxEdit::UpdateEntry(Box::new(edit))),
             &keepassrx::rx::NoHooks,
         )
         .err()
@@ -137,7 +137,7 @@ fn hidden_fields_survive_an_edit_unchanged() {
     let mut edit = unchanged_edit(&raw, uuid);
     edit.password = Some(s("edited-pass"));
     edit.username = s("edited-user");
-    vault.save_now(&RxEdit::UpdateEntry(edit));
+    vault.save_now(&RxEdit::UpdateEntry(Box::new(edit)));
 
     assert_eq!(hidden_values(&vault.xml(), &keys), before);
     assert_eq!(password_of(&vault.reopen_raw(), uuid), "edited-pass");
@@ -176,7 +176,7 @@ fn url_tag_and_file_edit(raw: &keepass::Database, uuid: uuid::Uuid) -> RxEdit {
         name: "new.bin".into(),
         data: Some(secstr::SecStr::new(vec![0, 1, 2, 255])),
     }];
-    RxEdit::UpdateEntry(edit)
+    RxEdit::UpdateEntry(Box::new(edit))
 }
 
 #[test]
@@ -208,7 +208,7 @@ fn an_edit_that_repeats_the_current_values_loses_nothing() {
         time: entry.times.expiry.and_utc().timestamp(),
     });
     let before = vault.reopen_raw();
-    vault.save_now(&RxEdit::UpdateEntry(edit));
+    vault.save_now(&RxEdit::UpdateEntry(Box::new(edit)));
     let after = vault.reopen_raw();
     let entry = after.entry(EntryId::from_uuid(uuid)).expect("entry");
     let old = before.entry(EntryId::from_uuid(uuid)).expect("entry");

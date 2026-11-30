@@ -60,7 +60,7 @@ Page {
     Component {
         id: folderPicker
         FolderPickerPage {
-            title: Tr.tr("Export to")
+            title: Tr.tr("Export To")
             onSelectedPathChanged: viewPage.exportTo(selectedPath)
         }
     }

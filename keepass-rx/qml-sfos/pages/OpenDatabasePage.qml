@@ -133,7 +133,7 @@ Page {
                 id: password
                 width: parent.width
                 enabled: !openDbPage.busy
-                label: Tr.tr("Master password")
+                label: Tr.tr("Master Password")
                 placeholderText: label
                 EnterKey.enabled: text.length > 0
                 EnterKey.iconSource: "image://theme/icon-m-enter-accept"

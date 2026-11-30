@@ -145,7 +145,7 @@ impl Staging {
 
 #[derive(Serialize, Deserialize)]
 pub struct StagedEdit {
-    pub edit: RxEntryEdit,
+    pub edit: RxEdit,
     pub base_sha256: [u8; 32],
     pub base: EntrySnapshot,
     #[serde(default)]
@@ -186,17 +186,27 @@ pub struct StagedChange {
 
 impl StagedEdit {
     pub fn entry_changed(&self, sha256: &[u8; 32], current: Option<&EntrySnapshot>) -> bool {
+        let new = self
+            .edit
+            .entry_edit()
+            .is_some_and(|edit| edit.new_in.is_some());
+        if new && current.is_none() {
+            return false;
+        }
         *sha256 != self.base_sha256
             && !current.is_some_and(|current| snapshots_equal(current, &self.base))
     }
 
     pub fn changes(&self) -> Vec<StagedChange> {
+        let Some(edit) = self.edit.entry_edit() else {
+            return Vec::new();
+        };
         let standard = [
-            ("title", Some(&self.edit.title)),
-            ("username", Some(&self.edit.username)),
-            ("password", self.edit.password.as_ref()),
-            ("url", Some(&self.edit.url)),
-            ("notes", Some(&self.edit.notes)),
+            ("title", Some(&edit.title)),
+            ("username", Some(&edit.username)),
+            ("password", edit.password.as_ref()),
+            ("url", Some(&edit.url)),
+            ("notes", Some(&edit.notes)),
         ];
         let fields = standard.into_iter().filter_map(|(key, value)| {
             let value = value?;
@@ -207,8 +217,7 @@ impl StagedEdit {
                 kind: ChangeKind::between(base, value),
             })
         });
-        let custom_fields = self
-            .edit
+        let custom_fields = edit
             .custom_fields
             .iter()
             .filter(|field| self.custom_field_changed(field))
@@ -220,7 +229,7 @@ impl StagedEdit {
                     None => ChangeKind::Added,
                 },
             });
-        let removed = self.edit.removed_fields.iter().map(|name| StagedChange {
+        let removed = edit.removed_fields.iter().map(|name| StagedChange {
             name: name.clone(),
             custom: true,
             kind: ChangeKind::Deleted,
@@ -228,7 +237,7 @@ impl StagedEdit {
         fields
             .chain(custom_fields)
             .chain(removed)
-            .chain(self.extra_changes())
+            .chain(self.extra_changes(edit))
             .collect()
     }
 
@@ -243,8 +252,7 @@ impl StagedEdit {
             .collect()
     }
 
-    fn extra_changes(&self) -> Vec<StagedChange> {
-        let edit = &self.edit;
+    fn extra_changes(&self, edit: &RxEntryEdit) -> Vec<StagedChange> {
         let change = |name: &str, kind: ChangeKind| StagedChange {
             name: name.to_string(),
             custom: false,
@@ -270,7 +278,8 @@ impl StagedEdit {
                 .map(|time| time.timestamp())
                 .ok();
             let expires = self.base_text("expires") == "true";
-            if expires != expiry.expires || (expiry.expires && base_time != Some(expiry.time)) {
+            if expires != expiry.expires || (expiry.expires && base_time != Some(expiry.time))
+            {
                 changes.push(change("expiry", ChangeKind::Modified));
             }
         }

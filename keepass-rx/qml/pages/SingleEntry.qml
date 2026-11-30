@@ -13,6 +13,8 @@ Page {
     property string entryUsername: ""
     property string entryPassword: ""
     property string entryUrl: ""
+    property string iconSource: ""
+    property bool entryInRecycleBin: false
     property var entryAdditionalUrls: []
     property string entryNotes: ""
     property bool entryHasUsername: false
@@ -328,8 +330,23 @@ Page {
         }
     }
 
+    RestoreEntryAction {
+        id: restoration
+        entryUuid: singleEntryPage.entryUuid
+        entryTitle: singleEntryPage.header.title
+        onFinished: {
+            clearTransientValues();
+            pageStack.removePages(pageStack.primaryPage);
+        }
+    }
+
     header: PageHeader {
         title: entryTitle || i18n.ctr('Page header for single entry', 'Untitled Entry')
+        contents: HeaderTitle {
+            title: singleEntryPage.header.title
+            iconSource: singleEntryPage.iconSource
+            textColor: headerTextColor()
+        }
 
         StyleHints {
             backgroundColor: headerBackgroundColor()
@@ -357,6 +374,14 @@ Page {
                 iconName: "edit"
                 visible: keepassrx.canEdit
                 onTriggered: openEditor()
+            },
+            Action {
+                name: "Restore"
+                text: i18n.tr("Restore")
+                iconName: "undo"
+                visible: keepassrx.canEdit && entryInRecycleBin
+                enabled: !root.entryEditor && !keepassrx.saving
+                onTriggered: restoration.start()
             },
             Action {
                 name: "Attachments"

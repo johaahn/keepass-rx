@@ -6,6 +6,7 @@ use std::{borrow::Cow, cmp::Ordering, rc::Rc};
 use unicase::UniCase;
 use uuid::Uuid;
 
+use super::icons::RxIcon;
 use super::{
     RxDatabase, RxEntry, RxGroup, RxSavedSearch, RxSearchType, RxTag, RxTemplate,
     search::search_contained_ref,
@@ -528,6 +529,22 @@ impl RxContainedRef<'_> {
             RxContainedRef::Tag(tag) => tag.as_ref().uuid,
             RxContainedRef::SavedSearch(search) => search.as_ref().uuid,
             RxContainedRef::VirtualRoot(_) => Uuid::default(),
+        }
+    }
+
+    /// The first line of the notes of a group. Other items have none.
+    pub fn notes_line(&self) -> &str {
+        match self {
+            RxContainedRef::Group(group) => group.notes_line(),
+            _ => "",
+        }
+    }
+
+    pub fn icon(&self) -> Option<&RxIcon> {
+        match self {
+            RxContainedRef::Group(group) => Some(&group.icon),
+            RxContainedRef::Template(template) => Some(&template.icon),
+            _ => None,
         }
     }
 

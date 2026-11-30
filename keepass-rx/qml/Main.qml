@@ -107,8 +107,9 @@ MainView {
             showCodeLimit();
         }
 
-        function onStagedEditFound(title, entryChanged, error) {
+        function onStagedEditFound(kind, title, entryChanged, error) {
             LomiriPopups.PopupUtils.open(stagedEditDialog, root, {
+                kind: kind,
                 entryTitle: title,
                 entryChanged: entryChanged,
                 error: error
@@ -118,6 +119,10 @@ MainView {
         function onStagedDraftFound(entryUuid) {
             draftUuid = entryUuid;
             keepassrx.getSingleEntry(entryUuid);
+        }
+
+        function onStagedNewDraftFound(entryUuid, groupUuid) {
+            Qt.callLater(openNewEntry, entryUuid, groupUuid);
         }
 
         function onSingleEntryReceived(entry) {
@@ -177,6 +182,10 @@ MainView {
         reload();
     }
 
+    function iconSource(path, builtin) {
+        return path && builtin ? Qt.resolvedUrl("../assets/icons/" + path) : path;
+    }
+
     function showEntry(entry, editRequested) {
         if (entryLoading && !editRequested) {
             return;
@@ -190,6 +199,8 @@ MainView {
                 entryUsername: entry.username ? entry.username : "",
                 entryPassword: entry.password ? entry.password : "",
                 entryUrl: entry.url ? entry.url : "",
+                entryInRecycleBin: entry.inRecycleBin === true,
+                iconSource: iconSource(entry.iconPath || "", entry.iconBuiltin),
                 entryAdditionalUrls: entry.additionalUrls || [],
                 entryNotes: entry.notes ? entry.notes : "",
                 entryHasUsername: entry.hasUsername === true,
@@ -207,6 +218,13 @@ MainView {
             entryLoading = true;
             incubator.onStatusChanged = status => entryLoading = status === Component.Loading;
         }
+    }
+
+    function openNewEntry(entryUuid, groupUuid) {
+        adaptiveLayout.addPageToNextColumn(entriesPage, Qt.resolvedUrl("pages/EditEntryPage.qml"), {
+            entryUuid: entryUuid,
+            groupUuid: groupUuid
+        });
     }
 
     function saveDraft() {
@@ -292,6 +310,7 @@ MainView {
             id: stagedEditDialogue
             property string entryTitle
             property bool entryChanged: false
+            property int kind: RxStagedKind.Update
             property string error
             property bool busy: false
 
@@ -323,6 +342,34 @@ MainView {
                 return labels[kind];
             }
 
+            function offerTitle() {
+                if (stagedEditDialogue.error) return i18n.tr("Keep Unsaved Changes?");
+                switch (stagedEditDialogue.kind) {
+                case RxStagedKind.Delete:
+                case RxStagedKind.DeletePermanently: return i18n.tr("Apply Unsaved Delete?");
+                case RxStagedKind.Restore: return i18n.tr("Apply Unsaved Restore?");
+                default: return i18n.tr("Apply Unsaved Changes?");
+                }
+            }
+
+            function offerText() {
+                if (stagedEditDialogue.error) {
+                    return i18n.tr("Your unsaved changes could not be read: %1. Do you want to keep them and try again later, or discard them?").arg(stagedEditDialogue.error);
+                }
+                switch (stagedEditDialogue.kind) {
+                case RxStagedKind.Delete: return i18n.tr("KeePassRX closed before %1 was moved to the recycle bin. Do you want to apply the delete, or discard it?").arg(stagedEditDialogue.entryTitle);
+                case RxStagedKind.DeletePermanently: return i18n.tr("KeePassRX closed before %1 was deleted permanently. Do you want to apply the delete, or discard it? Applying cannot be undone.").arg(stagedEditDialogue.entryTitle);
+                case RxStagedKind.Restore: return i18n.tr("KeePassRX closed before %1 was restored from the recycle bin. Do you want to apply the restore, or discard it?").arg(stagedEditDialogue.entryTitle);
+                default: return i18n.tr("KeePassRX closed before your changes to %1 were saved. Do you want to apply them, or discard them?").arg(stagedEditDialogue.entryTitle);
+                }
+            }
+
+            function changedText() {
+                return stagedEditDialogue.kind === RxStagedKind.Update
+                    ? i18n.tr("This entry was also changed somewhere else after your edit. Applying replaces those changes, and the replaced values stay in the entry history.")
+                    : i18n.tr("This entry was also changed somewhere else.");
+            }
+
             function resolve(choice) {
                 busy = true;
                 keepassrx.resolveStagedEdit(choice);
@@ -340,10 +387,8 @@ MainView {
                 }
             }
 
-            title: error ? i18n.tr("Keep Unsaved Changes?") : i18n.tr("Apply Unsaved Changes?")
-            text: error
-                ? i18n.tr("Your unsaved changes could not be read: %1. Do you want to keep them and try again later, or discard them?").arg(error)
-                : i18n.tr("KeePassRX closed before your changes to %1 were saved. Do you want to apply them now?").arg(entryTitle)
+            title: offerTitle()
+            text: offerText()
 
             Repeater {
                 model: stagedEditDialogue.error ? null : keepassrx.stagedChanges
@@ -364,7 +409,7 @@ MainView {
                 visible: stagedEditDialogue.entryChanged
                 wrapMode: Text.Wrap
                 color: theme.palette.normal.negative
-                text: i18n.tr("This entry was also changed somewhere else after your edit. Applying replaces those changes, and the replaced values stay in the entry history.")
+                text: stagedEditDialogue.changedText()
             }
 
             Button {

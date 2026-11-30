@@ -13,12 +13,13 @@ Page {
     id: page
     allowedOrientations: defaultAllowedOrientations
 
+    readonly property string viewMode: keepassrx.viewMode
     property var views: [
-        { mode: "All",           label: Tr.tr("All entries"),        description: Tr.tr("All groups and entries.") },
-        { mode: "Templates",     label: Tr.tr("Special categories"), description: Tr.tr("Entries grouped by template.") },
-        { mode: "Totp",          label: Tr.tr("2FA codes"),          description: Tr.tr("Entries with 2FA codes.") },
+        { mode: "All",           label: Tr.tr("All Entries"),        description: Tr.tr("All groups and entries.") },
+        { mode: "Templates",     label: Tr.tr("Special Categories"), description: Tr.tr("Entries grouped by template.") },
+        { mode: "Totp",          label: Tr.tr("2FA Codes"),          description: Tr.tr("Entries with 2FA codes.") },
         { mode: "Tags",          label: Tr.tr("Tags"),               description: Tr.tr("Entries grouped by tag.") },
-        { mode: "SavedSearches", label: Tr.tr("Saved searches"),     description: Tr.tr("Entries matching search queries.") }
+        { mode: "SavedSearches", label: Tr.tr("Saved Searches"),     description: Tr.tr("Entries matching search queries.") }
     ]
 
     SilicaFlickable {
@@ -42,7 +43,7 @@ Page {
                     id: item
                     contentHeight: Theme.itemSizeMedium
 
-                    property bool current: modelData.mode === keepassrx.viewMode
+                    property bool current: modelData.mode === page.viewMode
 
                     onClicked: {
                         keepassrx.viewMode = modelData.mode;

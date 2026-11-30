@@ -28,7 +28,9 @@ Page {
     property bool entryHasNotes: false
     property bool entryHasTotp: false
     property var entryCustomFields: null
-    property string entryIconUrl: ""
+    property string entryIconPath: ""
+    property bool entryIconBuiltin: false
+    property bool entryInRecycleBin: false
     property bool openEditor: false
 
     function openEditorPage() {
@@ -56,8 +58,8 @@ Page {
             applicationWindow.coverEntryUuid = entryUuid;
             applicationWindow.coverEntryTitle = entryTitle && entryTitle.length > 0
                 ? entryTitle
-                : Tr.tr("Untitled entry");
-            applicationWindow.coverEntryIcon = entryIconUrl;
+                : Tr.tr("Untitled Entry");
+            applicationWindow.coverEntryIcon = entryIconBuiltin ? "" : entryIconPath;
             applicationWindow.coverHasUsername = entryHasUsername;
             applicationWindow.coverHasPassword = entryHasPassword;
             applicationWindow.coverHasTotp = entryHasTotp;
@@ -196,7 +198,9 @@ Page {
         entryHasNotes = entry.hasNotes === true;
         entryHasTotp = entry.hasTotp === true;
         entryCustomFields = entry.customFields ? entry.customFields : null;
-        entryIconUrl = entry.iconPath ? entry.iconPath : "";
+        entryIconPath = entry.iconPath ? entry.iconPath : "";
+        entryIconBuiltin = entry.iconBuiltin === true;
+        entryInRecycleBin = entry.inRecycleBin === true;
         usernameRevealed = "";
         passwordRevealed = "";
         urlRevealed = "";
@@ -214,6 +218,15 @@ Page {
         Component.onCompleted: if (ready) entryModel.loadAttachments()
     }
 
+    EntryChange {
+        id: restoration
+        page: entryPage
+        entryUuid: entryPage.entryUuid
+        actionText: Tr.tr("Restore")
+        prompt: Tr.tr("Enter your password to restore %1.").arg(pageHeader.title)
+        onSubmitted: keepassrx.restoreEntry(entryUuid, credential)
+    }
+
     Timer {
         interval: 1000
         repeat: true
@@ -224,6 +237,8 @@ Page {
 
     Connections {
         target: keepassrx
+
+        onEntryRestored: restoration.finish(entryUuid)
 
         onEntrySaved: {
             if (entryUuid === entryPage.entryUuid) {
@@ -257,6 +272,24 @@ Page {
 
         PullDownMenu {
             MenuItem {
+                text: Tr.tr("Delete")
+                visible: keepassrx.canEdit
+                onClicked: pageStack.push(Qt.resolvedUrl("DeleteEntryDialog.qml"), {
+                    entryUuid: entryPage.entryUuid,
+                    entryTitle: entryTitle.length > 0 ? entryTitle : Tr.tr("Untitled Entry"),
+                    permanent: entryModel.deletesPermanently(),
+                    returnPage: pageStack.previousPage(entryPage)
+                })
+            }
+            MenuItem {
+                text: Tr.tr("Restore")
+                visible: keepassrx.canEdit && entryInRecycleBin
+                onClicked: {
+                    restoration.returnPage = pageStack.previousPage(entryPage);
+                    pageStack.push(Qt.resolvedUrl("SavingPage.qml"), { editor: restoration });
+                }
+            }
+            MenuItem {
                 text: Tr.tr("Edit")
                 visible: keepassrx.canEdit
                 onClicked: entryPage.openEditorPage()
@@ -268,9 +301,17 @@ Page {
             width: parent.width
 
             PageHeader {
+                id: pageHeader
                 title: entryTitle && entryTitle.length > 0
                     ? entryTitle
-                    : Tr.tr("Untitled entry")
+                    : Tr.tr("Untitled Entry")
+                leftMargin: headerIcon.titleMargin
+
+                HeaderIcon {
+                    id: headerIcon
+                    header: pageHeader
+                    source: applicationWindow.iconSource(entryIconPath, entryIconBuiltin)
+                }
             }
 
             SectionHeader {
@@ -349,7 +390,7 @@ Page {
             }
 
             SectionHeader {
-                text: Tr.tr("Other fields")
+                text: Tr.tr("Other Fields")
                 visible: customFieldsModel.count > 0
             }
 

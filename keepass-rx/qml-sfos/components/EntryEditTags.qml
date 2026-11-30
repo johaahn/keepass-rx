@@ -18,7 +18,7 @@ Column {
         id: tagInput
         width: parent.width
         label: Tr.tr("Tags")
-        placeholderText: Tr.tr("Add tag")
+        placeholderText: Tr.tr("Add Tag")
         inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
         onTextChanged: {
             var rest = tagsField.tagList.typed(text);

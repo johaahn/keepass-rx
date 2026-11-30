@@ -2,7 +2,9 @@ use std::mem::take;
 use std::str::FromStr;
 
 use actor_macro::observing_model;
+use anyhow::anyhow;
 use gettextrs::npgettext;
+use log::warn;
 use qmetaobject::{QMetaType, QObject, QPointer, QString};
 use uuid::Uuid;
 
@@ -90,6 +92,7 @@ pub struct RxListItem {
     pub(super) parentUuid: qt_property!(QString; NOTIFY itemChanged),
     pub(super) title: qt_property!(QString; NOTIFY itemChanged),
     pub(super) subtitle: qt_property!(QString; NOTIFY itemChanged),
+    pub(super) notes: qt_property!(QString; NOTIFY itemChanged),
     pub(super) description: qt_property!(QString; NOTIFY itemChanged),
     pub(super) url: qt_property!(QString; NOTIFY itemChanged),
     pub(super) iconPath: qt_property!(QString; NOTIFY itemChanged),
@@ -137,7 +140,10 @@ impl RxListItem {
             // TODO maybe we should change this to not fire changed
             // events until the end, due to the feature being set or
             // not.
-            self.init_from(view.get(uuid).expect("No container found"));
+            self.init_from(
+                view.get(uuid)
+                    .ok_or_else(|| anyhow!("{uuid} is not in the view"))?,
+            );
 
             // Only allow available feature of list item if the
             // current UI container has it enabled.
@@ -149,7 +155,10 @@ impl RxListItem {
             Ok(())
         };
 
-        loader().expect("Unable to load from current view");
+        if let Err(err) = loader() {
+            warn!("Could not load a list item: {err}");
+            return;
+        }
         if take(&mut self.pending_change) {
             self.itemChanged();
         }
@@ -349,6 +358,7 @@ impl InitFrom<&RxGroup> for RxListItem {
 
         set_value!(self.title, QString::from(value.name.as_str()));
         set_value!(self.subtitle, QString::from("Group"));
+        set_value!(self.notes, QString::from(value.notes_line()));
         set_value!(
             self.description,
             entry_count_len(value.entries.len() + value.subgroups.len())
@@ -381,7 +391,7 @@ impl InitFrom<RxGroup> for RxListItem {
 #[cfg(test)]
 mod tests {
     use super::{InitFrom, RxItemType, RxListItem};
-    use crate::rx::RxSavedSearch;
+    use crate::rx::{RxGroup, RxIcon, RxSavedSearch};
     use uuid::Uuid;
 
     #[test]
@@ -399,5 +409,19 @@ mod tests {
         assert_eq!(item.title.to_string(), "My Search");
         assert_eq!(item.subtitle.to_string(), "Saved Search");
         assert_eq!(item.description.to_string(), "title:github user:jeff");
+    }
+
+    #[test]
+    fn group_item_has_the_notes_line_and_the_icon() {
+        let mut group = RxGroup::default();
+        group.notes = Some("one\ntwo".into());
+        group.icon = RxIcon::Builtin(0);
+
+        let mut item = RxListItem::default();
+        item.init_from(&group);
+
+        assert_eq!(item.notes.to_string(), "one");
+        assert!(item.iconBuiltin);
+        assert!(!item.iconPath.to_string().is_empty());
     }
 }

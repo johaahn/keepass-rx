@@ -6,7 +6,7 @@ use crate::crypto::locking::SecretText;
 
 use super::rx_edit::{EditError, EditProblem, RxEntryEdit, RxFieldEdit};
 use super::rx_edit_files::EditFiles;
-use super::rx_edit_values_extra::attachment_problems;
+use super::rx_edit_values_extra::{attachment_problems, blank_extra_values};
 use super::rx_entry::{RxEntry, RxFieldSource};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -103,8 +103,12 @@ impl RxEntryEdit {
             Some(_) => SecretText::default(),
             None => text(values, "url")?,
         };
+        let new_in = optional_text(values, "newIn")?
+            .map(|group| Uuid::parse_str(&group).map_err(|_| invalid("bad group".into())))
+            .transpose()?;
         let mut edit = Self {
             uuid,
+            new_in,
             title: text(values, "title")?,
             username: text(values, "username")?,
             password: optional_text(values, "password")?,
@@ -206,6 +210,20 @@ fn value_text(value: Option<super::rx_entry::RxValueKeyRef<'_>>) -> EditValue {
     EditValue::Text(SecretText::new(text.to_string()))
 }
 
+/// The values of the edit page for an entry that does not exist yet.
+pub fn new_entry_values(uuid: Uuid, group: Uuid) -> EditValues {
+    let mut values = HashMap::from([
+        ("uuid".to_string(), EditValue::text(uuid.to_string())),
+        ("newIn".to_string(), EditValue::text(group.to_string())),
+        ("customFields".to_string(), EditValue::List(Vec::new())),
+    ]);
+    for key in ["title", "username", "password", "url", "notes"] {
+        values.insert(key.to_string(), EditValue::text(""));
+    }
+    blank_extra_values(&mut values);
+    values
+}
+
 impl RxEntry {
     pub fn edit_values(&self) -> EditValues {
         let custom_fields = self
@@ -242,3 +260,7 @@ impl RxEntry {
 #[cfg(test)]
 #[path = "rx_edit_values_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "rx_new_entry_tests.rs"]
+mod new_entry_tests;

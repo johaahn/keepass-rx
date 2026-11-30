@@ -3,14 +3,15 @@
 
 use std::collections::HashMap;
 
-use chrono::{Duration, Utc};
+use chrono::{Duration, NaiveDateTime, Utc};
 use gettextrs::gettext;
 use uuid::Uuid;
 
 use crate::crypto::MasterKey;
 use crate::crypto::locking::SecretText;
 
-use super::icons::{RxIcon, builtin_icon_files, image_data_url, to_builtin_icon};
+use super::icons::{RxIcon, image_data_url, to_builtin_icon};
+use super::rx_db::RxDatabase;
 use super::rx_edit::{EditError, EditProblem, RxEntryEdit};
 use super::rx_edit_extras::{RxExpiryEdit, expiry_text, parse_tags};
 use super::rx_edit_files::{EditFiles, RxAttachmentAdd, RxIconEdit};
@@ -297,6 +298,24 @@ pub fn attachment_problems(values: &EditValues) -> Vec<EditProblem> {
     problems
 }
 
+fn default_expiry() -> NaiveDateTime {
+    (Utc::now() + Duration::days(365)).naive_utc()
+}
+
+/// The values this module owns for an entry that does not exist yet.
+pub(super) fn blank_extra_values(values: &mut EditValues) {
+    let icon = icon_values("builtin", "0".into(), to_builtin_icon(0));
+    values.extend([
+        ("urls".into(), EditValue::List(vec![t("")])),
+        ("tags".into(), t("")),
+        ("expires".into(), EditValue::Flag(false)),
+        ("expiryTime".into(), t(expiry_text(default_expiry()))),
+        ("otp".into(), otp_values(None, false)),
+        ("icon".into(), icon),
+        ("attachments".into(), EditValue::List(Vec::new())),
+    ]);
+}
+
 impl RxEntry {
     pub(super) fn extra_edit_values(&self, values: &mut EditValues) {
         let value = |v: Option<super::rx_entry::RxValueKeyRef<'_>>| {
@@ -312,7 +331,7 @@ impl RxEntry {
         let (expires, time) = self.expiry;
         let time = match expires {
             true => time,
-            false => (Utc::now() + Duration::days(365)).naive_utc(),
+            false => default_expiry(),
         };
         values.insert("expires".into(), EditValue::Flag(expires));
         values.insert("expiryTime".into(), t(expiry_text(time)));
@@ -362,26 +381,15 @@ impl RxEntry {
     }
 }
 
-/// The built-in icon files and the custom icons the entries use, for the
-/// icon picker.
-pub fn insert_icon_choices<'a>(values: &mut EditValues, entries: impl Iterator<Item = &'a RxEntry>) {
-    let builtin = builtin_icon_files().map(t).collect();
-    let mut seen = Vec::new();
-    let custom = entries
-        .filter_map(|entry| match &entry.icon {
-            RxIcon::Image { uuid, .. } if !seen.contains(uuid) => {
-                seen.push(*uuid);
-                let path = entry.icon_data_url()?.to_string();
-                Some(EditValue::Map(HashMap::from([
-                    ("uuid".into(), t(uuid.to_string())),
-                    ("path".into(), t(path)),
-                ])))
-            }
-            _ => None,
-        })
-        .collect();
-    values.insert("builtinIcons".into(), EditValue::List(builtin));
-    values.insert("customIcons".into(), EditValue::List(custom));
+/// The custom icons of the database, for the icon of a restored draft.
+pub fn custom_icon_values(db: &RxDatabase) -> EditValue {
+    let icons = db.custom_icons().map(|(uuid, path)| {
+        EditValue::Map(HashMap::from([
+            ("uuid".into(), t(uuid.to_string())),
+            ("path".into(), t(path)),
+        ]))
+    });
+    EditValue::List(icons.collect())
 }
 
 /// The current code for two-factor settings, or for a pasted

@@ -21,9 +21,9 @@ Page {
             return;
         }
         if (outcome === "saved") {
-            pageStack.pop(pageStack.previousPage(editor));
+            pageStack.pop(editor.returnPage ? editor.returnPage : pageStack.previousPage(editor));
         } else if (outcome === "back") {
-            pageStack.pop(editor);
+            pageStack.pop(editor.page ? editor.page : editor);
         }
     }
 

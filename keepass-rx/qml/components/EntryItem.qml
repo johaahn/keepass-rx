@@ -8,7 +8,7 @@ import keepassrx 1.0
 ListItem {
     property string uuid
     property bool passwordVisible: false
-    height: units.gu(10)
+    height: layout.height + (divider.visible ? divider.height : 0)
     id: entireItem
     contentItem.opacity: theEntry.ready ? 1 : 0
 
@@ -52,15 +52,8 @@ ListItem {
         // There is a bug here where it fires twice: once with
         // iconBuiltin = false and once while true. It should not even
         // fire when false.
-        if (theEntry.iconPath) {
-            if (theEntry.iconBuiltin) {
-                return Qt.resolvedUrl(`../../assets/icons/${theEntry.iconPath}`);
-            } else {
-                return theEntry.iconPath;
-            }
-        } else {
-            return Qt.resolvedUrl('../../assets/placeholder.png');
-        }
+        return root.iconSource(theEntry.iconPath, theEntry.iconBuiltin)
+            || Qt.resolvedUrl('../../assets/placeholder.png');
     }
 
     StyleHints {
@@ -120,36 +113,40 @@ ListItem {
         color: theme.palette.normal.background
     }
 
-    Row {
-        anchors.leftMargin: units.gu(2)
-        anchors.rightMargin: units.gu(2)
-        anchors.topMargin: units.gu(1)
-        anchors.bottomMargin: units.gu(1)
-        anchors.fill: parent
+    ListItemLayout {
+        id: layout
 
-        spacing: units.gu(1)
+        title.text: theEntry.title
+        title.color: theme.palette.normal.foregroundText
+
+        subtitle.text: theEntry.subtitle
+        subtitle.color: theme.palette.normal.backgroundSecondaryText
+
+        summary.text: hasFeature('DisplayTwoFactorAuth')
+            ? i18n.tr("Tap to copy 2FA code")
+            : theEntry.description
+        summary.color: hasFeature('DisplayTwoFactorAuth')
+            ? theme.palette.normal.activity
+            : theme.palette.normal.backgroundTertiaryText
+        summary.maximumLineCount: 1
 
         // The Loader will return either a folder + custom image, or
         // just a custom image, depending on if we are a tag/group or
         // an entry.
         Loader {
             id: imgLoader
+            SlotsLayout.position: SlotsLayout.Leading
             width: units.gu(5)
-            height: parent.height
+            height: units.gu(5)
             sourceComponent: isGroupingItem() ? folderImgComponent : entryImgComponent
 
             Component {
                 id: folderImgComponent
 
                 Item {
-                    width: units.gu(5)
-                    height: parent.height
-
                     // The folder icon itself (groups + tags only, not templates)
                     Icon {
-                        width: units.gu(5)
-                        height: parent.height
-                        y: parent.height / 2 - height / 2
+                        anchors.fill: parent
                         name: resolveFolderIconName(theEntry.itemType)
                     }
 
@@ -164,7 +161,7 @@ ListItem {
                         height: units.gu(2.75)
                         sourceSize.width: width
                         sourceSize.height: height
-                        y: parent.height - height * 1.5
+                        y: parent.height - height
                         x: parent.width - width / 1.25
                     }
 
@@ -183,13 +180,11 @@ ListItem {
                 Item {
                     Image {
                         id: entryImg
+                        anchors.fill: parent
                         fillMode: Image.PreserveAspectFit
                         source: '../../assets/placeholder.png'
-                        width: units.gu(5)
                         sourceSize.width: width
                         sourceSize.height: height
-                        height: parent.height
-                        y: parent.height / 2 - height / 2
                     }
 
                     Binding {
@@ -202,42 +197,11 @@ ListItem {
             }
         }
 
-        Column {
-            id: detailsColumn
-            width: parent.width - parent.spacing - units.gu(12)
-
-            Text {
-                id: titleText
-                width: parent.width
-                elide: Text.ElideRight
-                font.pointSize: units.gu(1.5)
-                color: theme.palette.normal.foregroundText
-                text: theEntry.title
-            }
-
-            Text {
-                width: parent.width
-                elide: Text.ElideRight
-                color: theme.palette.normal.backgroundSecondaryText
-                text: theEntry.subtitle
-            }
-
-            Text {
-                elide: Text.ElideRight
-                width: parent.width
-                color: hasFeature('DisplayTwoFactorAuth')
-                    ? theme.palette.normal.activity
-                    : theme.palette.normal.backgroundTertiaryText
-                text: hasFeature('DisplayTwoFactorAuth')
-                    ? i18n.tr("Tap to copy 2FA code")
-                    : (theEntry.description)
-            }
-        }
-
         Loader {
             id: featureLoader
-            width: parent.width - imgLoader.width - detailsColumn.width
-            height: parent.height
+            SlotsLayout.position: SlotsLayout.Trailing
+            width: hasFeature('DisplayTwoFactorAuth') ? units.gu(10) : units.gu(4)
+            height: units.gu(6)
             sourceComponent: hasFeature('DisplayTwoFactorAuth') ? totpFeature : noFeatures
 
             Component {
@@ -252,21 +216,14 @@ ListItem {
                 NoFeatures {}
             }
         }
-    } // end Features Loader
-
+    }
 
     // Main handler for "Doing The Thing" when tapping an entry.
-    MouseArea {
-        id: mainAction
-        x: parent.x
-        width: imgLoader.width + detailsColumn.width
-        height: parent.height
-        onClicked: {
-            if (hasFeature('DisplayTwoFactorAuth')) {
-                keepassrx.getTotp(uuid);
-            } else {
-                handleEntryClick();
-            }
+    onClicked: {
+        if (hasFeature('DisplayTwoFactorAuth')) {
+            keepassrx.getTotp(uuid);
+        } else {
+            handleEntryClick();
         }
     }
 

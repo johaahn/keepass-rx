@@ -148,6 +148,10 @@ ApplicationWindow {
         }
     }
 
+    function iconSource(path, builtin) {
+        return path && builtin ? Qt.resolvedUrl("../assets/icons/" + path) : path;
+    }
+
     function saveDraft() {
         if (entryEditor) {
             entryEditor.saveDraft();
@@ -219,6 +223,7 @@ ApplicationWindow {
         onStagedEditFound: {
             pageStack.completeAnimation();
             pageStack.replaceAbove(null, Qt.resolvedUrl("pages/StagedEditPage.qml"), {
+                kind: kind,
                 entryTitle: title,
                 entryChanged: entryChanged,
                 error: error
@@ -228,6 +233,14 @@ ApplicationWindow {
         onStagedDraftFound: {
             applicationWindow.draftUuid = entryUuid;
             keepassrx.getSingleEntry(entryUuid);
+        }
+
+        onStagedNewDraftFound: {
+            pageStack.completeAnimation();
+            pageStack.push(Qt.resolvedUrl("pages/EditEntryPage.qml"), {
+                entryUuid: entryUuid,
+                groupUuid: groupUuid
+            });
         }
 
         onScreenLocked: {

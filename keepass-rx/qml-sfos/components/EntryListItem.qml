@@ -14,6 +14,8 @@ ListItem {
 
     property string uuid
     readonly property string title: theEntry.title
+    readonly property string notes: theEntry.notes
+    readonly property string iconSource: applicationWindow.iconSource(theEntry.iconPath, theEntry.iconBuiltin)
     readonly property bool isTotp: theEntry.hasTOTP && keepassrx.viewMode == 'Totp'
 
     signal groupActivated()
@@ -31,7 +33,17 @@ ListItem {
     Connections {
         target: keepassrx
         onEntrySaved: {
-            if (entryUuid === entryItem.uuid) {
+            if (entryUuid === entryItem.uuid || entryItem.isGrouping()) {
+                theEntry.refresh();
+            }
+        }
+        onEntryRestored: {
+            if (entryItem.isGrouping()) {
+                theEntry.refresh();
+            }
+        }
+        onEntryDeleted: {
+            if (entryItem.isGrouping()) {
                 theEntry.refresh();
             }
         }
@@ -63,15 +75,6 @@ ListItem {
             || theEntry.itemType == 'SavedSearch';
     }
 
-    function resolveImagePath() {
-        if (theEntry.iconPath) {
-            return theEntry.iconBuiltin
-                ? Qt.resolvedUrl("../../assets/icons/" + theEntry.iconPath)
-                : theEntry.iconPath;
-        }
-        return Qt.resolvedUrl("../../assets/placeholder.png");
-    }
-
     onClicked: {
         if (isTotp) {
             keepassrx.getTotp(uuid);
@@ -91,8 +94,9 @@ ListItem {
         sourceSize.width: width
         sourceSize.height: height
         fillMode: Image.PreserveAspectFit
-        source: theEntry.ready ? resolveImagePath()
-                               : Qt.resolvedUrl("../../assets/placeholder.png")
+        source: theEntry.ready && entryItem.iconSource.length > 0
+            ? entryItem.iconSource
+            : Qt.resolvedUrl("../../assets/placeholder.png")
     }
 
     Column {
@@ -151,17 +155,17 @@ ListItem {
 
     menu: ContextMenu {
         MenuItem {
-            text: Tr.tr("View details")
+            text: Tr.tr("View Details")
             visible: entryItem.isTotp
             onClicked: entryItem.entryActivated()
         }
         MenuItem {
-            text: Tr.tr("Copy username")
+            text: Tr.tr("Copy Username")
             visible: theEntry.hasUsername
             onClicked: keepassrx.copyFieldValue(uuid, "Username")
         }
         MenuItem {
-            text: Tr.tr("Copy password")
+            text: Tr.tr("Copy Password")
             visible: theEntry.hasPassword
             onClicked: keepassrx.copyFieldValue(uuid, "Password")
         }
@@ -171,7 +175,7 @@ ListItem {
             onClicked: keepassrx.getFieldValue(uuid, "URL")
         }
         MenuItem {
-            text: Tr.tr("Copy 2FA code")
+            text: Tr.tr("Copy 2FA Code")
             visible: theEntry.hasTOTP
             onClicked: keepassrx.getTotp(uuid)
         }

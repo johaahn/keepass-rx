@@ -5,6 +5,7 @@ mod kpxc_search;
 pub mod open;
 mod rx_container;
 mod rx_db;
+mod rx_delete;
 mod rx_edit;
 mod rx_edit_extras;
 mod rx_edit_files;
@@ -25,13 +26,15 @@ mod zeroable_db;
 
 #[cfg(feature = "gui")]
 mod rx_gui_traits;
+pub use icons::{RxIcon, builtin_icon_files, image_data_url};
 pub use rx_container::*;
 pub use rx_db::*;
+pub use rx_delete::{RxEntryDelete, RxEntryRestore};
 pub use rx_edit::*;
 pub use rx_edit_extras::{RxExpiryEdit, parse_tags};
 pub use rx_edit_files::{EditFiles, RxAttachmentAdd, RxIconEdit};
 pub use rx_edit_values::*;
-pub use rx_edit_values_extra::{file_facts, insert_icon_choices, otp_preview};
+pub use rx_edit_values_extra::{custom_icon_values, file_facts, otp_preview};
 pub use rx_entry::*;
 pub use rx_group::*;
 #[cfg(feature = "gui")]
@@ -43,6 +46,5 @@ pub use save::{
     NoHooks, RxDbFormat, RxSourceFile, SaveError, SaveHooks, SaveOutcome, SaveStep,
     save_database,
 };
-pub use icons::image_data_url;
 pub use search::RxSearchType;
 pub use zeroable_db::ZeroableDatabase;

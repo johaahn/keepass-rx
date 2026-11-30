@@ -1,26 +1,23 @@
 import QtQuick 2.12
 import Lomiri.Components 1.3
 import Lomiri.Content 1.3
+import keepassrx 1.0
+
+import "../components"
 
 Page {
     id: iconPage
     property var editor
-    property var builtinIcons: []
-    property var customIcons: []
     property string error: ""
     readonly property real gridWidth: width - units.gu(2)
     readonly property int columns: Math.max(1, Math.floor(gridWidth / units.gu(7)))
     readonly property real cell: Math.floor(gridWidth / columns)
 
-    Component.onCompleted: keepassrx.getIconChoices()
+    Component.onCompleted: choices.load()
 
-    Connections {
-        target: keepassrx
-
-        function onIconChoicesReceived(choices) {
-            iconPage.builtinIcons = choices.builtinIcons;
-            iconPage.customIcons = choices.customIcons;
-        }
+    RxUiIconChoices {
+        id: choices
+        app: AppState
     }
 
     function choose(choice) {
@@ -29,8 +26,8 @@ Page {
         pageStack.removePages(iconPage);
     }
 
-    function isCurrent(kind, id) {
-        return editor.icon.kind === kind && String(editor.icon.id) === String(id);
+    function isCurrent(choice) {
+        return editor.icon.kind === choice.kind && String(editor.icon.id) === choice.id;
     }
 
     header: PageHeader {
@@ -57,33 +54,21 @@ Page {
                 name: "Default"
                 text: i18n.tr("Default Icon")
                 iconName: "reset"
-                onTriggered: iconPage.choose({ kind: "builtin", id: "0", path: iconPage.builtinIcons[0] || "" })
+                onTriggered: iconPage.choose(builtinIcons.itemAt(0).choice)
             }
         ]
     }
 
     Component {
-        id: iconCell
+        id: iconDelegate
 
-        AbstractButton {
-            id: cellItem
-            property string source
-            property bool current
+        IconCell {
             width: iconPage.cell
             height: iconPage.cell
-
-            Rectangle {
-                anchors.fill: parent
-                radius: units.gu(1)
-                color: cellItem.current ? theme.palette.highlighted.background : "transparent"
-            }
-
-            Icon {
-                anchors.centerIn: parent
-                width: units.gu(4.5)
-                height: width
-                source: cellItem.source
-            }
+            choice: ({ kind: model.kind, id: model.iconId, path: model.path })
+            source: iconPage.editor.iconSource(choice)
+            current: iconPage.isCurrent(choice)
+            onClicked: iconPage.choose(choice)
         }
     }
 
@@ -112,26 +97,16 @@ Page {
 
             Label {
                 text: i18n.tr("Icons in This Database")
-                visible: iconPage.customIcons.length > 0
+                visible: customIcons.count > 0
             }
 
             Flow {
                 width: parent.width
 
                 Repeater {
-                    model: iconPage.customIcons
-
-                    Loader {
-                        width: iconPage.cell
-                        height: iconPage.cell
-                        asynchronous: true
-                        sourceComponent: iconCell
-                        onLoaded: {
-                            item.source = modelData.path;
-                            item.current = Qt.binding(() => iconPage.isCurrent("custom", modelData.uuid));
-                            item.clicked.connect(() => iconPage.choose({ kind: "custom", id: modelData.uuid, path: modelData.path }));
-                        }
-                    }
+                    id: customIcons
+                    model: choices.customIcons
+                    delegate: iconDelegate
                 }
             }
 
@@ -143,19 +118,9 @@ Page {
                 width: parent.width
 
                 Repeater {
-                    model: iconPage.builtinIcons
-
-                    Loader {
-                        width: iconPage.cell
-                        height: iconPage.cell
-                        asynchronous: true
-                        sourceComponent: iconCell
-                        onLoaded: {
-                            item.source = Qt.resolvedUrl("../../assets/icons/" + modelData);
-                            item.current = Qt.binding(() => iconPage.isCurrent("builtin", index));
-                            item.clicked.connect(() => iconPage.choose({ kind: "builtin", id: String(index), path: modelData }));
-                        }
-                    }
+                    id: builtinIcons
+                    model: choices.builtinIcons
+                    delegate: iconDelegate
                 }
             }
         }

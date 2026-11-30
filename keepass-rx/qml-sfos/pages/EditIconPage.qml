@@ -3,26 +3,22 @@ import Sailfish.Silica 1.0
 import Sailfish.Pickers 1.0
 import keepassrx 1.0
 
+import "../components"
+
 Page {
     id: iconPage
     allowedOrientations: defaultAllowedOrientations
 
     property var editor
-    property var builtinIcons: []
-    property var customIcons: []
     readonly property real gridWidth: width - 2 * Theme.horizontalPageMargin
     readonly property int columns: Math.max(1, Math.floor(gridWidth / Theme.itemSizeLarge))
     readonly property real cell: Math.floor(gridWidth / columns)
 
-    Component.onCompleted: keepassrx.getIconChoices()
+    Component.onCompleted: choices.load()
 
-    Connections {
-        target: keepassrx
-
-        onIconChoicesReceived: {
-            iconPage.builtinIcons = choices.builtinIcons;
-            iconPage.customIcons = choices.customIcons;
-        }
+    RxUiIconChoices {
+        id: choices
+        app: AppState
     }
 
     function choose(choice) {
@@ -31,8 +27,8 @@ Page {
         pageStack.pop();
     }
 
-    function isCurrent(kind, id) {
-        return editor.icon.kind === kind && String(editor.icon.id) === String(id);
+    function isCurrent(choice) {
+        return editor.icon.kind === choice.kind && String(editor.icon.id) === choice.id;
     }
 
     Component {
@@ -51,24 +47,15 @@ Page {
     }
 
     Component {
-        id: iconCell
-        BackgroundItem {
-            id: cellItem
-            property string source
-            property bool current
+        id: iconDelegate
+
+        IconCell {
             width: iconPage.cell
             height: iconPage.cell
-            highlighted: down || current
-
-            Image {
-                anchors.centerIn: parent
-                width: Theme.iconSizeMedium
-                height: width
-                fillMode: Image.PreserveAspectFit
-                sourceSize.width: width
-                sourceSize.height: height
-                source: cellItem.source
-            }
+            choice: ({ kind: model.kind, id: model.iconId, path: model.path })
+            source: iconPage.editor.iconSource(choice)
+            current: iconPage.isCurrent(choice)
+            onClicked: iconPage.choose(choice)
         }
     }
 
@@ -79,15 +66,11 @@ Page {
 
         PullDownMenu {
             MenuItem {
-                text: Tr.tr("Default icon")
-                onClicked: iconPage.choose({
-                    kind: "builtin",
-                    id: "0",
-                    path: iconPage.builtinIcons.length > 0 ? iconPage.builtinIcons[0] : ""
-                })
+                text: Tr.tr("Default Icon")
+                onClicked: iconPage.choose(builtinIcons.itemAt(0).choice)
             }
             MenuItem {
-                text: Tr.tr("Import image")
+                text: Tr.tr("Import Image")
                 onClicked: pageStack.push(imagePicker)
             }
         }
@@ -101,8 +84,8 @@ Page {
             }
 
             SectionHeader {
-                text: Tr.tr("Icons in this database")
-                visible: iconPage.customIcons.length > 0
+                text: Tr.tr("Icons in This Database")
+                visible: customIcons.count > 0
             }
 
             Flow {
@@ -110,27 +93,14 @@ Page {
                 width: iconPage.gridWidth
 
                 Repeater {
-                    model: iconPage.customIcons
-
-                    Loader {
-                        width: iconPage.cell
-                        height: iconPage.cell
-                        asynchronous: true
-                        sourceComponent: iconCell
-                        onLoaded: {
-                            var icon = modelData;
-                            item.source = icon.path;
-                            item.current = Qt.binding(function () { return iconPage.isCurrent("custom", icon.uuid); });
-                            item.clicked.connect(function () {
-                                iconPage.choose({ kind: "custom", id: icon.uuid, path: icon.path });
-                            });
-                        }
-                    }
+                    id: customIcons
+                    model: choices.customIcons
+                    delegate: iconDelegate
                 }
             }
 
             SectionHeader {
-                text: Tr.tr("Built-in icons")
+                text: Tr.tr("Built-in Icons")
             }
 
             Flow {
@@ -138,23 +108,9 @@ Page {
                 width: iconPage.gridWidth
 
                 Repeater {
-                    model: iconPage.builtinIcons
-
-                    Loader {
-                        width: iconPage.cell
-                        height: iconPage.cell
-                        asynchronous: true
-                        sourceComponent: iconCell
-                        onLoaded: {
-                            var file = modelData;
-                            var position = index;
-                            item.source = Qt.resolvedUrl("../../assets/icons/" + file);
-                            item.current = Qt.binding(function () { return iconPage.isCurrent("builtin", position); });
-                            item.clicked.connect(function () {
-                                iconPage.choose({ kind: "builtin", id: String(position), path: file });
-                            });
-                        }
-                    }
+                    id: builtinIcons
+                    model: choices.builtinIcons
+                    delegate: iconDelegate
                 }
             }
         }

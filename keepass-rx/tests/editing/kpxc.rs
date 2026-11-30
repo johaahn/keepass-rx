@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 const CLI: &str = "/usr/bin/keepassxc-cli";
 const ENTRY: &str = "Test";
 
-fn cli_available() -> bool {
+pub fn cli_available() -> bool {
     let present = Path::new(CLI).exists();
     if !present {
         eprintln!("keepassxc-cli not installed, skipping");
@@ -22,7 +22,7 @@ fn run(args: &[&str], db: &Path) -> String {
     cli(args, db, &[ENTRY])
 }
 
-fn cli(args: &[&str], db: &Path, rest: &[&str]) -> String {
+pub fn cli(args: &[&str], db: &Path, rest: &[&str]) -> String {
     let mut child = Command::new(CLI)
         .args(args)
         .arg(db)
@@ -98,7 +98,7 @@ fn keepassxc_opens_the_staging_key() {
     let vault = TestVault::from_fixture(V4_40);
     let raw = vault.reopen_raw();
     let uuid = entry_uuid(&raw, ENTRY);
-    let RxEdit::UpdateEntry(edit) = password_edit(&raw, uuid, "staged-pass");
+    let edit = password_edit(&raw, uuid, "staged-pass");
     let src = vault.source();
     let staged = StagedEdit {
         edit,
@@ -139,7 +139,7 @@ fn keepassxc_reads_urls_tags_two_factor_and_attachments() {
         name: "new.bin".into(),
         data: Some(secstr::SecStr::new(vec![0, 1, 2, 255])),
     }];
-    vault.save_now(&RxEdit::UpdateEntry(edit));
+    vault.save_now(&RxEdit::UpdateEntry(Box::new(edit)));
 
     let db = vault.path();
     assert_eq!(show(&db, "URL"), "https://one.example");

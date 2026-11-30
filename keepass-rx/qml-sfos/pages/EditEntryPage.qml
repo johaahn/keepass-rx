@@ -13,6 +13,8 @@ Dialog {
     canAccept: entry !== null && !cleared
 
     property string entryUuid
+    property string groupUuid
+    readonly property bool isNew: groupUuid.length > 0
     property var entry: null
     property var readOnlyFields: []
     property bool saveRequested: false
@@ -181,7 +183,7 @@ Dialog {
         var dialog = pageStack.push(Qt.resolvedUrl("SaveCodeDialog.qml"), {
             rejected: rejected,
             fallback: fallback === true,
-            entryTitle: entry.title
+            entryTitle: titleText.length > 0 ? titleText : Tr.tr("Untitled Entry")
         });
         dialog.accepted.connect(function () {
             submit(dialog.password);
@@ -211,7 +213,11 @@ Dialog {
 
     Component.onCompleted: {
         applicationWindow.entryEditor = editPage;
-        keepassrx.getEntryForEdit(entryUuid);
+        if (isNew) {
+            keepassrx.getNewEntryForEdit(entryUuid, groupUuid);
+        } else {
+            keepassrx.getEntryForEdit(entryUuid);
+        }
     }
 
     Component.onDestruction: {
@@ -311,7 +317,7 @@ Dialog {
             width: parent.width
 
             DialogHeader {
-                title: Tr.tr("Edit entry")
+                title: editPage.isNew ? Tr.tr("New Entry") : Tr.tr("Edit Entry")
                 acceptText: Tr.tr("Save")
                 cancelText: Tr.tr("Cancel")
             }
@@ -394,7 +400,7 @@ Dialog {
 
             ExpandingSection {
                 id: customSection
-                title: Tr.tr("Custom fields")
+                title: Tr.tr("Custom Fields")
                 visible: mainSection.content.status === Loader.Ready
 
                 content.sourceComponent: Column {
@@ -425,7 +431,7 @@ Dialog {
 
                             menu: ContextMenu {
                                 MenuItem {
-                                    text: Tr.tr("Delete field")
+                                    text: Tr.tr("Delete Field")
                                     onClicked: fieldItem.deleteField()
                                 }
                             }
@@ -436,7 +442,7 @@ Dialog {
 
                                 SectionHeader {
                                     text: fieldName.length === 0
-                                        ? Tr.tr("New field")
+                                        ? Tr.tr("New Field")
                                         : originalName.length > 0 && originalName !== fieldName
                                             ? Tr.tr("%1 (renamed from %2)").arg(fieldName).arg(originalName)
                                             : fieldName
@@ -444,8 +450,8 @@ Dialog {
 
                                 TextField {
                                     width: parent.width
-                                    label: Tr.tr("Field name")
-                                    placeholderText: Tr.tr("Field name")
+                                    label: Tr.tr("Field Name")
+                                    placeholderText: Tr.tr("Field Name")
                                     errorHighlight: nameError !== ""
                                     description: nameError
                                     Component.onCompleted: text = fieldName
@@ -464,8 +470,8 @@ Dialog {
                                     id: plainValueField
                                     TextField {
                                         width: parent.width
-                                        label: Tr.tr("Field value")
-                                        placeholderText: Tr.tr("Field value")
+                                        label: Tr.tr("Field Value")
+                                        placeholderText: Tr.tr("Field Value")
                                         inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                                         Component.onCompleted: text = fieldValue
                                         onTextChanged: fieldsModel.setProperty(index, "fieldValue", text)
@@ -476,8 +482,8 @@ Dialog {
                                     id: protectedValueField
                                     PasswordField {
                                         width: parent.width
-                                        label: Tr.tr("Field value")
-                                        placeholderText: Tr.tr("Field value")
+                                        label: Tr.tr("Field Value")
+                                        placeholderText: Tr.tr("Field Value")
                                         inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                                         Component.onCompleted: text = fieldValue
                                         onTextChanged: fieldsModel.setProperty(index, "fieldValue", text)
@@ -496,7 +502,7 @@ Dialog {
 
                     Button {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: Tr.tr("Add field")
+                        text: Tr.tr("Add Field")
                         onClicked: fieldsModel.append({
                             originalName: "",
                             fieldName: "",
@@ -509,7 +515,7 @@ Dialog {
             }
 
             SectionHeader {
-                text: Tr.tr("Read-only fields")
+                text: Tr.tr("Read-Only Fields")
                 visible: editPage.readOnlyFields.length > 0
             }
 

@@ -19,6 +19,8 @@ Page {
     property string containerTitle: ""
     property string containerNotes: ""
     property string containerIcon: ""
+    property bool containerIsGroup: false
+    property bool containerInBin: false
     property bool isViewRoot: containerUuid.length === 0
     property string searchTerm: ""
     readonly property string viewMode: keepassrx.viewMode
@@ -82,11 +84,21 @@ Page {
         }
     }
 
-    Component.onCompleted: keepassrx.getMetadata()
+    Component.onCompleted: {
+        keepassrx.getMetadata();
+        if (containerIsGroup) {
+            keepassrx.getGroup(containerUuid);
+        }
+    }
 
     onStatusChanged: {
         if (status === PageStatus.Active && isViewRoot && !canNavigateForward) {
             pageStack.pushAttached(Qt.resolvedUrl("ViewModePage.qml"));
+        } else if (status === PageStatus.Active && containerIsGroup && !canNavigateForward) {
+            pageStack.pushAttached(Qt.resolvedUrl("GroupDetailsPage.qml"), {
+                groupUuid: containerUuid,
+                entriesPage: entriesPage
+            });
         }
         if (status === PageStatus.Activating) {
             loadEntries();
@@ -104,6 +116,15 @@ Page {
 
     Connections {
         target: keepassrx
+
+        onGroupReceived: {
+            if (entriesPage.containerIsGroup && group.uuid === entriesPage.containerUuid) {
+                entriesPage.containerTitle = group.name;
+                entriesPage.containerNotes = group.notes.trim().split("\n")[0].trim();
+                entriesPage.containerIcon = applicationWindow.iconSource(group.iconPath, group.iconBuiltin);
+                entriesPage.containerInBin = group.inRecycleBin;
+            }
+        }
 
         onMetadataReceived: {
             entriesPage.publicDatabaseName = metadata.publicName ? metadata.publicName : "";
@@ -233,8 +254,17 @@ Page {
                 onClicked: pageStack.push(Qt.resolvedUrl("SettingsPage.qml"))
             }
             MenuItem {
+                text: Tr.tr("New Group")
+                visible: keepassrx.canEdit && keepassrx.viewMode == 'All' && !entriesPage.containerInBin
+                onClicked: pageStack.push(Qt.resolvedUrl("EditGroupPage.qml"), {
+                    groupUuid: keepassrx.newEntryUuid(),
+                    parentUuid: entriesPage.currentUuid(),
+                    returnPage: entriesPage
+                })
+            }
+            MenuItem {
                 text: Tr.tr("New Entry")
-                visible: keepassrx.canEdit && keepassrx.viewMode == 'All'
+                visible: keepassrx.canEdit && keepassrx.viewMode == 'All' && !entriesPage.containerInBin
                 onClicked: pageStack.push(Qt.resolvedUrl("EditEntryPage.qml"), {
                     entryUuid: keepassrx.newEntryUuid(),
                     groupUuid: entriesPage.currentUuid()
@@ -254,7 +284,8 @@ Page {
                 containerUuid: uuid,
                 containerTitle: title,
                 containerNotes: notes,
-                containerIcon: iconSource
+                containerIcon: iconSource,
+                containerIsGroup: isGroup
             })
             onEntryActivated: keepassrx.getSingleEntry(uuid)
         }

@@ -23,7 +23,7 @@ fn invalid(reason: impl Into<String>) -> EditError {
     EditError::Invalid(reason.into())
 }
 
-fn text_of<'a>(map: &'a EditValues, key: &str) -> Option<&'a str> {
+pub(super) fn text_of<'a>(map: &'a EditValues, key: &str) -> Option<&'a str> {
     match map.get(key) {
         Some(EditValue::Text(text)) => Some(text.as_str()),
         _ => None,
@@ -37,7 +37,7 @@ fn flag_of(map: &EditValues, key: &str) -> Option<bool> {
     }
 }
 
-fn map_of<'a>(value: &'a EditValue, what: &str) -> Result<&'a EditValues, EditError> {
+pub(super) fn map_of<'a>(value: &'a EditValue, what: &str) -> Result<&'a EditValues, EditError> {
     match value {
         EditValue::Map(map) => Ok(map),
         _ => Err(invalid(format!("{what} is not a map"))),
@@ -99,7 +99,7 @@ fn otp_edit(map: &EditValues) -> Result<RxOtpEdit, EditError> {
     Ok(otp)
 }
 
-fn icon_edit(map: &EditValues, files: Option<&EditFiles>) -> Result<RxIconEdit, EditError> {
+pub(super) fn icon_edit(map: &EditValues, files: Option<&EditFiles>) -> Result<RxIconEdit, EditError> {
     let id = text_of(map, "id").unwrap_or_default();
     match text_of(map, "kind").unwrap_or_default() {
         "builtin" => id.parse().map(RxIconEdit::Builtin).map_err(|_| invalid("bad icon")),
@@ -235,7 +235,7 @@ fn otp_values(otp: Option<&RxOtpEdit>, unreadable: bool) -> EditValue {
     ]))
 }
 
-fn icon_values(kind: &str, id: String, path: Option<String>) -> EditValue {
+pub(super) fn icon_values(kind: &str, id: String, path: Option<String>) -> EditValue {
     EditValue::Map(HashMap::from([
         ("kind".into(), t(kind)),
         ("id".into(), t(id)),

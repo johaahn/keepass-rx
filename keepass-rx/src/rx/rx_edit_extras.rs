@@ -1,7 +1,7 @@
 //! Tags and expiry of an entry.
 
 use chrono::{DateTime, NaiveDateTime};
-use keepass::db::Entry;
+use keepass::db::{Entry, EntryMut, History};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +59,24 @@ pub(crate) fn apply_expiry(entry: &mut Entry, expiry: &RxExpiryEdit) {
 pub(crate) fn expiry_matches(entry: &Entry, expiry: &RxExpiryEdit) -> bool {
     entry.times.expires.unwrap_or(false) == expiry.expires
         && (!expiry.expires || expiry.naive_time() == Some(entry.times.expiry))
+}
+
+pub(super) fn trim_history(entry: &mut EntryMut<'_>, history_max: Option<usize>) {
+    let history = entry.history.take().unwrap_or_default();
+    let mut items = history.get_entries().clone();
+    if !items.is_empty() {
+        items.rotate_left(1);
+    }
+    if let Some(max) = history_max
+        && items.len() > max
+    {
+        items.drain(..items.len() - max);
+    }
+    let mut rebuilt = History::default();
+    for item in items.into_iter().rev() {
+        rebuilt.add_entry(item);
+    }
+    entry.history = Some(rebuilt);
 }
 
 #[cfg(test)]

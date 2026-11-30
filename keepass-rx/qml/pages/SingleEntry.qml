@@ -330,6 +330,16 @@ Page {
         }
     }
 
+    DeleteEntryAction {
+        id: deletion
+        entryUuid: singleEntryPage.entryUuid
+        entryTitle: singleEntryPage.header.title
+        onFinished: {
+            clearTransientValues();
+            pageStack.removePages(pageStack.primaryPage);
+        }
+    }
+
     RestoreEntryAction {
         id: restoration
         entryUuid: singleEntryPage.entryUuid
@@ -372,8 +382,28 @@ Page {
                 name: "Edit"
                 text: i18n.tr("Edit")
                 iconName: "edit"
-                visible: keepassrx.canEdit
+                visible: keepassrx.canEdit && !entryInRecycleBin
                 onTriggered: openEditor()
+            },
+            Action {
+                name: "Move"
+                text: i18n.tr("Move")
+                iconName: "send"
+                visible: keepassrx.canEdit && !entryInRecycleBin
+                enabled: !keepassrx.saving
+                onTriggered: pageStack.addPageToNextColumn(
+                    singleEntryPage,
+                    Qt.resolvedUrl("MoveToGroupPage.qml"),
+                    { itemUuid: entryUuid, itemTitle: singleEntryPage.header.title }
+                )
+            },
+            Action {
+                name: "Delete"
+                text: i18n.tr("Delete")
+                iconName: "delete"
+                visible: keepassrx.canEdit && entryInRecycleBin
+                enabled: !root.entryEditor && !keepassrx.saving
+                onTriggered: deletion.ask()
             },
             Action {
                 name: "Restore"

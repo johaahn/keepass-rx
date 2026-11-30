@@ -184,3 +184,171 @@ fn an_entry_outside_the_bin_is_not_restored() {
     assert!(matches!(restore(&mut db, uuid), Err(EditError::Invalid(_))));
     assert_eq!(parent_of(&db, uuid), group);
 }
+
+fn group_db() -> (Database, Uuid, Uuid) {
+    let (mut db, _) = test_db();
+    let mut root = db.root_mut();
+    let mut group = root.add_group();
+    group.name = "Email".into();
+    let group_uuid = group.id().uuid();
+    let mut entry = group.add_entry();
+    entry.add_attachment("b.txt", Value::unprotected(b"inner".to_vec()));
+    let entry_uuid = entry.id().uuid();
+    (db, group_uuid, entry_uuid)
+}
+
+fn delete_group(db: &mut Database, uuid: Uuid, permanent: bool) -> Result<(), EditError> {
+    let edit = RxGroupDelete { uuid, permanent };
+    edit.apply(db)?;
+    edit.verify(db)
+}
+
+fn restore_group(db: &mut Database, uuid: Uuid) -> Result<(), EditError> {
+    let edit = RxGroupRestore { uuid };
+    edit.apply(db)?;
+    edit.verify(db)
+}
+
+fn group_parent(db: &Database, uuid: Uuid) -> GroupId {
+    db.group(GroupId::from_uuid(uuid))
+        .unwrap()
+        .parent()
+        .unwrap()
+        .id()
+}
+
+#[test]
+fn a_deleted_group_moves_to_the_bin_with_its_entries() {
+    let (mut db, group, entry) = group_db();
+    delete_group(&mut db, group, false).unwrap();
+    let bin = db.recycle_bin().unwrap().id();
+    assert_eq!(group_parent(&db, group), bin);
+    assert_eq!(parent_of(&db, entry).uuid(), group);
+    let moved = db.group(GroupId::from_uuid(group)).unwrap();
+    assert!(moved.times.location_changed.is_some());
+    assert!(db.deleted_objects.is_empty());
+}
+
+#[test]
+fn a_group_in_the_bin_is_deleted_for_good() {
+    let (mut db, group, entry) = group_db();
+    delete_group(&mut db, group, false).unwrap();
+    assert!(delete_group(&mut db, group, false).is_err());
+    delete_group(&mut db, group, true).unwrap();
+    assert!(db.group(GroupId::from_uuid(group)).is_none());
+    assert!(db.entry(EntryId::from_uuid(entry)).is_none());
+    assert!(db.deleted_objects.contains_key(&group));
+    assert!(db.deleted_objects.contains_key(&entry));
+    assert_eq!(db.num_attachments(), 1);
+}
+
+#[test]
+fn the_root_group_is_not_deleted() {
+    let (mut db, _, _) = group_db();
+    let groups = db.num_groups();
+    let root = db.root().id().uuid();
+    assert!(matches!(
+        delete_group(&mut db, root, false),
+        Err(EditError::Invalid(_))
+    ));
+    assert_eq!(db.num_groups(), groups);
+}
+
+#[test]
+fn a_group_holding_the_bin_is_not_deleted() {
+    let (mut db, group, entry) = group_db();
+    delete(&mut db, entry, false).unwrap();
+    let bin = db.recycle_bin().unwrap().id();
+    db.group_mut(bin)
+        .unwrap()
+        .move_to(GroupId::from_uuid(group))
+        .unwrap();
+    assert!(matches!(
+        delete_group(&mut db, group, false),
+        Err(EditError::Invalid(_))
+    ));
+}
+
+#[test]
+fn an_enabled_bin_refuses_a_permanent_group_delete() {
+    let (mut db, group, _) = group_db();
+    assert!(delete_group(&mut db, group, true).is_err());
+    assert!(db.group(GroupId::from_uuid(group)).is_some());
+}
+
+#[test]
+fn a_disabled_bin_deletes_a_group_for_good() {
+    let (mut db, group, _) = group_db();
+    db.meta.recyclebin_enabled = Some(false);
+    delete_group(&mut db, group, true).unwrap();
+    assert!(db.recycle_bin().is_none());
+}
+
+#[test]
+fn deleting_the_bin_clears_it() {
+    let (mut db, group, entry) = group_db();
+    delete_group(&mut db, group, false).unwrap();
+    let bin = db.recycle_bin().unwrap().id().uuid();
+    delete_group(&mut db, bin, true).unwrap();
+    assert_eq!(db.meta.recyclebin_uuid, None);
+    assert!(db.entry(EntryId::from_uuid(entry)).is_none());
+    let other = db.root_mut().add_entry().id().uuid();
+    delete(&mut db, other, false).unwrap();
+    assert_ne!(db.recycle_bin().unwrap().id().uuid(), bin);
+}
+
+#[test]
+fn a_restored_group_is_back_in_its_parent() {
+    let (mut db, group, entry) = group_db();
+    let root = db.root().id();
+    delete_group(&mut db, group, false).unwrap();
+    restore_group(&mut db, group).unwrap();
+    assert_eq!(group_parent(&db, group), root);
+    assert_eq!(parent_of(&db, entry).uuid(), group);
+}
+
+#[test]
+fn a_group_outside_the_bin_is_not_restored() {
+    let (mut db, group, _) = group_db();
+    assert!(matches!(
+        restore_group(&mut db, group),
+        Err(EditError::Invalid(_))
+    ));
+}
+
+#[test]
+fn the_bin_itself_is_not_restored() {
+    let (mut db, group, _) = group_db();
+    delete_group(&mut db, group, false).unwrap();
+    let bin = db.recycle_bin().unwrap().id().uuid();
+    assert!(restore_group(&mut db, bin).is_err());
+}
+
+#[test]
+fn an_entry_in_the_bin_is_not_edited() {
+    use super::super::rx_edit::{RxEdit, RxEntryEdit};
+    let (mut db, uuid) = test_db();
+    delete(&mut db, uuid, false).unwrap();
+    let edit = RxEdit::UpdateEntry(Box::new(RxEntryEdit {
+        uuid,
+        ..Default::default()
+    }));
+    assert!(matches!(edit.apply(&mut db), Err(EditError::Invalid(_))));
+    let entry = db.entry(EntryId::from_uuid(uuid)).unwrap();
+    assert_eq!(entry.get("Title"), Some("v1"));
+}
+
+#[test]
+fn no_entry_is_created_in_a_group_in_the_bin() {
+    use super::super::rx_edit::{RxEdit, RxEntryEdit};
+    let (mut db, group, _) = group_db();
+    delete_group(&mut db, group, false).unwrap();
+    let entries = db.num_entries();
+    let edit = RxEdit::UpdateEntry(Box::new(RxEntryEdit {
+        uuid: Uuid::new_v4(),
+        new_in: Some(group),
+        ..Default::default()
+    }));
+    assert!(matches!(edit.apply(&mut db), Err(EditError::Invalid(_))));
+    assert_eq!(db.num_entries(), entries);
+}

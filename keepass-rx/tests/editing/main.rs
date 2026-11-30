@@ -3,6 +3,7 @@ mod crash;
 mod create_delete;
 mod edits;
 mod fidelity;
+mod groups;
 mod harness;
 mod kpxc;
 mod transactional;

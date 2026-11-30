@@ -290,8 +290,17 @@ Page {
                 }
             }
             MenuItem {
+                text: Tr.tr("Move")
+                visible: keepassrx.canEdit && !entryInRecycleBin
+                onClicked: pageStack.push(Qt.resolvedUrl("MoveToGroupPage.qml"), {
+                    itemUuid: entryPage.entryUuid,
+                    itemTitle: pageHeader.title,
+                    returnPage: entryPage
+                })
+            }
+            MenuItem {
                 text: Tr.tr("Edit")
-                visible: keepassrx.canEdit
+                visible: keepassrx.canEdit && !entryInRecycleBin
                 onClicked: entryPage.openEditorPage()
             }
         }

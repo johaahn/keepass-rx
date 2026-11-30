@@ -11,8 +11,11 @@ use uuid::Uuid;
 use crate::crypto::constant_time_eq;
 use crate::crypto::locking::SecretText;
 
-use super::rx_delete::{RxEntryDelete, RxEntryRestore};
-use super::rx_edit_extras::{RxExpiryEdit, apply_expiry, apply_tags, expiry_matches};
+pub use super::rx_change::RxEdit;
+use super::rx_delete::{group_in_bin, in_bin};
+use super::rx_edit_extras::{
+    RxExpiryEdit, apply_expiry, apply_tags, expiry_matches, trim_history,
+};
 use super::rx_edit_files::{
     RxAttachmentAdd, RxIconEdit, apply_attachments, apply_icon, attachments_match,
     check_attachments, icon_matches, resolve_icon,
@@ -30,13 +33,6 @@ const NOTES: &str = "Notes";
 const OTP: &str = "otp";
 
 const STANDARD_KEYS: [&str; 6] = [TITLE, USERNAME, PASSWORD, URL, NOTES, OTP];
-
-#[derive(Clone, Serialize, Deserialize)]
-pub enum RxEdit {
-    UpdateEntry(Box<RxEntryEdit>),
-    DeleteEntry(RxEntryDelete),
-    RestoreEntry(RxEntryRestore),
-}
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct RxEntryEdit {
@@ -117,39 +113,6 @@ impl std::error::Error for EditError {}
 impl From<EditError> for SaveError {
     fn from(err: EditError) -> Self {
         SaveError::Edit(err.to_string())
-    }
-}
-
-impl RxEdit {
-    pub fn uuid(&self) -> Uuid {
-        match self {
-            RxEdit::UpdateEntry(edit) => edit.uuid,
-            RxEdit::DeleteEntry(delete) => delete.uuid,
-            RxEdit::RestoreEntry(restore) => restore.uuid,
-        }
-    }
-
-    pub fn entry_edit(&self) -> Option<&RxEntryEdit> {
-        match self {
-            RxEdit::UpdateEntry(edit) => Some(edit),
-            RxEdit::DeleteEntry(_) | RxEdit::RestoreEntry(_) => None,
-        }
-    }
-
-    pub fn apply(&self, db: &mut Database) -> Result<(), EditError> {
-        match self {
-            RxEdit::UpdateEntry(edit) => edit.apply(db),
-            RxEdit::DeleteEntry(delete) => delete.apply(db),
-            RxEdit::RestoreEntry(restore) => restore.apply(db),
-        }
-    }
-
-    pub fn verify(&self, db: &Database) -> Result<(), EditError> {
-        match self {
-            RxEdit::UpdateEntry(edit) => edit.verify(db),
-            RxEdit::DeleteEntry(delete) => delete.verify(db),
-            RxEdit::RestoreEntry(restore) => restore.verify(db),
-        }
     }
 }
 
@@ -268,8 +231,11 @@ impl RxEntryEdit {
         problems
     }
 
-    fn apply(&self, db: &mut Database) -> Result<(), EditError> {
+    pub(super) fn apply(&self, db: &mut Database) -> Result<(), EditError> {
         self.validate()?;
+        if in_bin(db, self.id()) {
+            return Err(EditError::Invalid("the entry is in the recycle bin".into()));
+        }
         let created = self.create(db)?;
 
         let history_max = db
@@ -343,6 +309,9 @@ impl RxEntryEdit {
         };
         if db.entry(self.id()).is_some() {
             return Ok(false);
+        }
+        if group_in_bin(db, GroupId::from_uuid(group)) {
+            return Err(EditError::Invalid("the group is in the recycle bin".into()));
         }
         db.group_mut(GroupId::from_uuid(group))
             .ok_or(EditError::GroupNotFound(group))?
@@ -455,7 +424,7 @@ impl RxEntryEdit {
         }
     }
 
-    fn verify(&self, db: &Database) -> Result<(), EditError> {
+    pub(super) fn verify(&self, db: &Database) -> Result<(), EditError> {
         let entry = db
             .entry(self.id())
             .ok_or(EditError::EntryNotFound(self.uuid))?;
@@ -555,7 +524,7 @@ impl RxEntryEdit {
         if self
             .icon
             .as_ref()
-            .is_some_and(|icon| !icon_matches(db, entry, icon))
+            .is_some_and(|icon| !icon_matches(db, entry.icon(), icon))
         {
             return mismatch("icon");
         }
@@ -567,24 +536,6 @@ impl RxEntryEdit {
         )
         .map_err(EditError::Mismatch)
     }
-}
-
-fn trim_history(entry: &mut EntryMut<'_>, history_max: Option<usize>) {
-    let history = entry.history.take().unwrap_or_default();
-    let mut items = history.get_entries().clone();
-    if !items.is_empty() {
-        items.rotate_left(1);
-    }
-    if let Some(max) = history_max
-        && items.len() > max
-    {
-        items.drain(..items.len() - max);
-    }
-    let mut rebuilt = History::default();
-    for item in items.into_iter().rev() {
-        rebuilt.add_entry(item);
-    }
-    entry.history = Some(rebuilt);
 }
 
 #[cfg(test)]

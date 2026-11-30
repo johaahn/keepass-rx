@@ -220,6 +220,19 @@ MainView {
         }
     }
 
+    function openNewGroup(parentUuid) {
+        adaptiveLayout.addPageToNextColumn(entriesPage, Qt.resolvedUrl("pages/EditGroupPage.qml"), {
+            groupUuid: keepassrx.newEntryUuid(),
+            parentUuid: parentUuid
+        });
+    }
+
+    function openGroupInfo(groupUuid) {
+        adaptiveLayout.addPageToNextColumn(entriesPage, Qt.resolvedUrl("pages/GroupInfoPage.qml"), {
+            groupUuid: groupUuid
+        });
+    }
+
     function openNewEntry(entryUuid, groupUuid) {
         adaptiveLayout.addPageToNextColumn(entriesPage, Qt.resolvedUrl("pages/EditEntryPage.qml"), {
             entryUuid: entryUuid,

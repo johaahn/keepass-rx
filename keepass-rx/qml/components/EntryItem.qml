@@ -100,6 +100,12 @@ ListItem {
                 }
             },
             Action {
+                visible: theEntry.itemType == 'Group'
+                name: i18n.tr('Group Info')
+                iconName: "info"
+                onTriggered: root.openGroupInfo(uuid)
+            },
+            Action {
                 visible: hasFeature('DisplayTwoFactorAuth')
                 name: i18n.tr('View Entry')
                 iconName: "next"

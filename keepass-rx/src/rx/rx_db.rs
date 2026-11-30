@@ -264,6 +264,17 @@ impl RxDatabase {
         false
     }
 
+    pub fn group_holds(&self, ancestor: Uuid, group: Uuid) -> bool {
+        let mut current = Some(group);
+        while let Some(uuid) = current {
+            if uuid == ancestor {
+                return true;
+            }
+            current = self.all_groups.get(&uuid).and_then(|group| group.parent);
+        }
+        false
+    }
+
     pub fn deletes_permanently(&self, entry_uuid: Uuid) -> bool {
         !self.metadata.recycle_bin_enabled || self.in_recycle_bin(entry_uuid)
     }
@@ -272,9 +283,23 @@ impl RxDatabase {
         let exists = self.all_entries.contains_key(&edit.uuid());
         let in_bin = self.in_recycle_bin(edit.uuid());
         match edit {
-            RxEdit::UpdateEntry(_) => false,
+            RxEdit::UpdateEntry(_) | RxEdit::UpdateGroup(_) => false,
             RxEdit::DeleteEntry(delete) => !exists || (in_bin && !delete.permanent),
             RxEdit::RestoreEntry(_) => exists && !in_bin,
+            RxEdit::DeleteGroup(delete) => {
+                !self.all_groups.contains_key(&delete.uuid) || (in_bin && !delete.permanent)
+            }
+            RxEdit::RestoreGroup(restore) => {
+                self.all_groups.contains_key(&restore.uuid) && !in_bin
+            }
+            RxEdit::MoveEntry(change) => self
+                .all_entries
+                .get(&change.uuid)
+                .is_some_and(|entry| entry.parent_group == change.to),
+            RxEdit::MoveGroup(change) => self
+                .all_groups
+                .get(&change.uuid)
+                .is_some_and(|group| group.parent == Some(change.to)),
         }
     }
 

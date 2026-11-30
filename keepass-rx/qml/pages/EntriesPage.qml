@@ -12,6 +12,7 @@ Page {
     property bool searchMode: false
     property bool resetListView: false
     property bool listRefreshPending: false
+    property bool containerInBin: false
 
     // These are set by metadata fetching
     property string publicDatabaseName
@@ -70,6 +71,10 @@ Page {
         }
 
         onContainerChanged: (newContainerId) => {
+            containerInBin = false;
+            if (keepassrx.viewMode == 'All') {
+                keepassrx.getGroup(newContainerId);
+            }
             searchMode = false;
 	    searchField.text = '';
             entriesListModel.clear();
@@ -186,9 +191,18 @@ Page {
                 name: "New Entry"
                 text: i18n.tr("New Entry")
                 iconName: "add"
-                visible: keepassrx.canEdit && keepassrx.viewMode == 'All'
+                visible: keepassrx.canEdit && keepassrx.viewMode == 'All' && !containerInBin
                 enabled: !root.entryEditor && !keepassrx.saving
                 onTriggered: root.openNewEntry(keepassrx.newEntryUuid(), containerStack.containerUuid)
+            },
+
+            Action {
+                name: "New Group"
+                text: i18n.tr("New Group")
+                iconName: "folder-symbolic"
+                visible: keepassrx.canEdit && keepassrx.viewMode == 'All' && !containerInBin
+                enabled: !keepassrx.saving
+                onTriggered: root.openNewGroup(containerStack.containerUuid)
             },
 
             Action {
@@ -439,6 +453,20 @@ Page {
         }
 
         function onEntryDeleted() {
+            Qt.callLater(containerStack.refresh);
+        }
+
+        function onGroupReceived(received) {
+            if (received.uuid === containerStack.containerUuid) {
+                containerInBin = received.inRecycleBin;
+            }
+        }
+
+        function onGroupSaved() {
+            Qt.callLater(containerStack.refresh);
+        }
+
+        function onGroupDeleted() {
             Qt.callLater(containerStack.refresh);
         }
 

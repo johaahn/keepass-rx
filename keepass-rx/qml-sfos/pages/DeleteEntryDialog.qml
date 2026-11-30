@@ -14,18 +14,26 @@ Dialog {
     property alias returnPage: deletion.returnPage
     property string entryTitle
     property bool permanent: false
+    property bool isGroup: false
 
     EntryChange {
         id: deletion
         page: deleteDialog
         actionText: Tr.tr("Delete")
         prompt: Tr.tr("Enter your password to delete %1.").arg(deleteDialog.entryTitle)
-        onSubmitted: keepassrx.deleteEntry(entryUuid, deleteDialog.permanent, credential)
+        onSubmitted: {
+            if (deleteDialog.isGroup) {
+                keepassrx.deleteGroup(entryUuid, deleteDialog.permanent, credential);
+            } else {
+                keepassrx.deleteEntry(entryUuid, deleteDialog.permanent, credential);
+            }
+        }
     }
 
     Connections {
         target: keepassrx
         onEntryDeleted: deletion.finish(entryUuid)
+        onGroupDeleted: deletion.finish(groupUuid)
     }
 
     SilicaFlickable {
@@ -37,7 +45,7 @@ Dialog {
             width: parent.width
 
             DialogHeader {
-                title: Tr.tr("Delete Entry?")
+                title: deleteDialog.isGroup ? Tr.tr("Delete Group?") : Tr.tr("Delete Entry?")
                 acceptText: Tr.tr("Delete")
                 cancelText: Tr.tr("Cancel")
             }
@@ -47,9 +55,13 @@ Dialog {
                 width: parent.width - 2 * Theme.horizontalPageMargin
                 wrapMode: Text.Wrap
                 color: Theme.highlightColor
-                text: deleteDialog.permanent
-                    ? Tr.tr("%1 will be deleted permanently. This cannot be undone.").arg(deleteDialog.entryTitle)
-                    : Tr.tr("%1 will be moved to the recycle bin.").arg(deleteDialog.entryTitle)
+                text: deleteDialog.isGroup
+                    ? (deleteDialog.permanent
+                        ? Tr.tr("%1 and everything in it will be deleted permanently. This cannot be undone.").arg(deleteDialog.entryTitle)
+                        : Tr.tr("%1 and everything in it will be moved to the recycle bin.").arg(deleteDialog.entryTitle))
+                    : (deleteDialog.permanent
+                        ? Tr.tr("%1 will be deleted permanently. This cannot be undone.").arg(deleteDialog.entryTitle)
+                        : Tr.tr("%1 will be moved to the recycle bin.").arg(deleteDialog.entryTitle))
             }
         }
     }

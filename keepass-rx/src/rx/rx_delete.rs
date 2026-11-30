@@ -18,26 +18,38 @@ pub struct RxEntryDelete {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RxGroupDelete {
+    pub uuid: Uuid,
+    pub permanent: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RxGroupRestore {
+    pub uuid: Uuid,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RxEntryRestore {
     pub uuid: Uuid,
 }
 
-fn bin_id(db: &Database) -> Option<GroupId> {
+pub(super) fn bin_id(db: &Database) -> Option<GroupId> {
     db.recycle_bin().map(|bin| bin.id())
 }
 
-fn in_bin(db: &Database, id: EntryId) -> bool {
+pub(super) fn in_bin(db: &Database, id: EntryId) -> bool {
     db.entry(id)
         .is_some_and(|entry| group_in_bin(db, entry.parent().id()))
 }
 
-fn group_in_bin(db: &Database, id: GroupId) -> bool {
-    let Some(bin) = bin_id(db) else {
-        return false;
-    };
+pub(super) fn group_in_bin(db: &Database, id: GroupId) -> bool {
+    bin_id(db).is_some_and(|bin| group_within(db, id, bin))
+}
+
+fn group_within(db: &Database, id: GroupId, ancestor: GroupId) -> bool {
     let mut group = Some(id);
     while let Some(current) = group {
-        if current == bin {
+        if current == ancestor {
             return true;
         }
         group = db
@@ -64,7 +76,11 @@ fn ensure_bin(db: &mut Database) -> GroupId {
     id
 }
 
-fn move_entry(db: &mut Database, id: EntryId, group: GroupId) -> Result<(), EditError> {
+pub(super) fn move_entry(
+    db: &mut Database,
+    id: EntryId,
+    group: GroupId,
+) -> Result<(), EditError> {
     let mut entry = db
         .entry_mut(id)
         .ok_or(EditError::EntryNotFound(id.uuid()))?;
@@ -114,6 +130,110 @@ impl RxEntryDelete {
     }
 }
 
+impl RxGroupDelete {
+    fn id(&self) -> GroupId {
+        GroupId::from_uuid(self.uuid)
+    }
+
+    fn check(&self, db: &Database) -> Result<(), EditError> {
+        let id = self.id();
+        if db.group(id).is_none() {
+            return Err(EditError::GroupNotFound(self.uuid));
+        }
+        if id == db.root().id() {
+            return Err(EditError::Invalid(
+                "the root group cannot be deleted".into(),
+            ));
+        }
+        if bin_id(db).is_some_and(|bin| bin != id && group_within(db, bin, id)) {
+            return Err(EditError::Invalid("the group holds the recycle bin".into()));
+        }
+        let bin_enabled = db.meta.recyclebin_enabled.unwrap_or(true);
+        if self.permanent != (!bin_enabled || group_in_bin(db, id)) {
+            return Err(EditError::Invalid("the recycle bin changed".into()));
+        }
+        Ok(())
+    }
+
+    pub(super) fn apply(&self, db: &mut Database) -> Result<(), EditError> {
+        self.check(db)?;
+        let invalid = |err: &dyn std::fmt::Display| EditError::Invalid(err.to_string());
+        if self.permanent {
+            if let Some(mut group) = db.group_mut(self.id()) {
+                group
+                    .track_changes()
+                    .remove()
+                    .map_err(|err| invalid(&err))?;
+            }
+            if db.meta.recyclebin_uuid == Some(self.uuid) {
+                db.meta.recyclebin_uuid = None;
+                db.meta.recyclebin_changed = Some(Times::now());
+            }
+            db.remove_unused_attachments();
+            return Ok(());
+        }
+        let bin = ensure_bin(db);
+        db.group_mut(self.id())
+            .ok_or(EditError::GroupNotFound(self.uuid))?
+            .track_changes()
+            .move_to(bin)
+            .map_err(|err| invalid(&err))
+    }
+
+    pub(super) fn verify(&self, db: &Database) -> Result<(), EditError> {
+        let mismatch = |what: &str| Err(EditError::Mismatch(what.into()));
+        match db.group(self.id()) {
+            Some(_) if self.permanent => mismatch("the group was not deleted"),
+            None if !self.permanent => mismatch("the group is missing"),
+            None if !db.deleted_objects.contains_key(&self.uuid) => {
+                mismatch("the deletion was not recorded")
+            }
+            Some(_) if !group_in_bin(db, self.id()) => mismatch("the group is not in the bin"),
+            _ => Ok(()),
+        }
+    }
+}
+
+fn restore_target(db: &Database, previous: Option<GroupId>) -> GroupId {
+    previous
+        .filter(|group| !group_in_bin(db, *group))
+        .unwrap_or_else(|| db.root().id())
+}
+
+impl RxGroupRestore {
+    fn id(&self) -> GroupId {
+        GroupId::from_uuid(self.uuid)
+    }
+
+    pub(super) fn apply(&self, db: &mut Database) -> Result<(), EditError> {
+        let group = db
+            .group(self.id())
+            .ok_or(EditError::GroupNotFound(self.uuid))?;
+        let previous = group.previous_parent().map(|group| group.id());
+        if bin_id(db) == Some(self.id()) || !group_in_bin(db, self.id()) {
+            return Err(EditError::Invalid(
+                "the group is not in the recycle bin".into(),
+            ));
+        }
+        let target = restore_target(db, previous);
+        db.group_mut(self.id())
+            .ok_or(EditError::GroupNotFound(self.uuid))?
+            .track_changes()
+            .move_to(target)
+            .map_err(|err| EditError::Invalid(err.to_string()))
+    }
+
+    pub(super) fn verify(&self, db: &Database) -> Result<(), EditError> {
+        if db.group(self.id()).is_none() {
+            return Err(EditError::Mismatch("the group is missing".into()));
+        }
+        if group_in_bin(db, self.id()) {
+            return Err(EditError::Mismatch("the group is still in the bin".into()));
+        }
+        Ok(())
+    }
+}
+
 impl RxEntryRestore {
     fn id(&self) -> EntryId {
         EntryId::from_uuid(self.uuid)
@@ -126,9 +246,7 @@ impl RxEntryRestore {
             .entry(self.id())
             .ok_or(EditError::EntryNotFound(self.uuid))?;
         let previous = entry.previous_parent().map(|group| group.id());
-        Ok(previous
-            .filter(|group| !group_in_bin(db, *group))
-            .unwrap_or_else(|| db.root().id()))
+        Ok(restore_target(db, previous))
     }
 
     pub(super) fn apply(&self, db: &mut Database) -> Result<(), EditError> {

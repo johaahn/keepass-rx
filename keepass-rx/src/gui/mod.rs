@@ -253,6 +253,39 @@ pub struct KeepassRx {
         }
     ),
 
+    getGroup: qt_method!(
+        fn getGroup(&self, group_uuid: QString) {
+            self.get_group(group_uuid);
+        }
+    ),
+    saveGroup: qt_method!(
+        fn saveGroup(&self, group_uuid: QString, values: QVariantMap, credential: QString) {
+            self.save_group(group_uuid, values, credential);
+        }
+    ),
+    restoreGroup: qt_method!(
+        fn restoreGroup(&self, group_uuid: QString, credential: QString) {
+            self.restore_group(group_uuid, credential);
+        }
+    ),
+    getNewGroup: qt_method!(fn getNewGroup(&self, group_uuid: QString, parent_uuid: QString) {
+        self.get_new_group(group_uuid, parent_uuid);
+    }),
+    getMoveTargets: qt_method!(fn getMoveTargets(&self, item_uuid: QString) {
+        self.get_move_targets(item_uuid);
+    }),
+    moveEntry: qt_method!(fn moveEntry(&self, uuid: QString, target: QString, credential: QString) {
+        self.move_item(uuid, target, credential, false);
+    }),
+    moveGroup: qt_method!(fn moveGroup(&self, uuid: QString, target: QString, credential: QString) {
+        self.move_item(uuid, target, credential, true);
+    }),
+    deleteGroup: qt_method!(
+        fn deleteGroup(&self, group_uuid: QString, permanent: bool, credential: QString) {
+            self.delete_group(group_uuid, permanent, credential);
+        }
+    ),
+
     saveDraft: qt_method!(
         fn saveDraft(&self, entry_uuid: QString, values: QVariantMap) {
             self.save_draft(entry_uuid, values);
@@ -313,6 +346,10 @@ pub struct KeepassRx {
     entrySaved: qt_signal!(entryUuid: QString),
     entryDeleted: qt_signal!(entryUuid: QString),
     entryRestored: qt_signal!(entryUuid: QString),
+    groupReceived: qt_signal!(group: QVariantMap),
+    groupSaved: qt_signal!(groupUuid: QString),
+    groupDeleted: qt_signal!(groupUuid: QString),
+    moveTargetsReceived: qt_signal!(targets: QVariantMap),
     entrySavedWithConflictCopy: qt_signal!(fileName: QString),
     entrySaveFailed: qt_signal!(message: QString, conflict: bool),
     entrySaveAuthRejected: qt_signal!(left: i32),
@@ -372,63 +409,7 @@ impl KeepassRx {
 
     #[with_executor]
     pub fn listImportedDatabases(&self) {
-        fn last_modified_datetime(db: &std::fs::DirEntry) -> Result<QDateTime> {
-            Ok(qdatetime_from_system_time(db.metadata()?.modified()?))
-        }
-
-        let want_file = |db: &std::fs::DirEntry| -> bool {
-            match db.file_name().into_string() {
-                Ok(file_str) => file_str.ends_with(".kdbx") || file_str.ends_with(".kdb"),
-                Err(os_str) => {
-                    let file_str = os_str.to_string_lossy();
-                    file_str.ends_with(".kdbx") || file_str.ends_with(".kdb")
-                }
-            }
-        };
-
-        let list_dbs = || -> Result<()> {
-            create_dir_all(&imported_databases_path())?;
-            create_dir_all(&synced_databases_path())?;
-
-            let imported_dbs = std::fs::read_dir(imported_databases_path())?;
-            let synced_dbs = std::fs::read_dir(synced_databases_path())?;
-            let mut dbs = vec![];
-
-            struct DbListing(std::fs::DirEntry, RxDbType);
-
-            for db in imported_dbs {
-                let db = db?;
-                if want_file(&db) {
-                    dbs.push(DbListing(db, RxDbType::Imported));
-                }
-            }
-
-            for db in synced_dbs {
-                let db = db?;
-                if want_file(&db) {
-                    dbs.push(DbListing(db, RxDbType::Synced));
-                }
-            }
-
-            dbs.sort_by(|DbListing(this, _), DbListing(that, _)| {
-                let name1 = UniCase::new(this.file_name().to_string_lossy()).to_folded_case();
-                let name2 = UniCase::new(that.file_name().to_string_lossy()).to_folded_case();
-                name1.cmp(&name2)
-            });
-
-            for DbListing(db, db_type) in dbs {
-                let last_modified = last_modified_datetime(&db)?;
-                self.databaseImported(
-                    QString::from(db.file_name().to_string_lossy().to_string()),
-                    db_type,
-                    last_modified,
-                );
-            }
-
-            Ok(())
-        };
-
-        match list_dbs() {
+        match self.list_databases() {
             Ok(_) => self.fileListingCompleted(),
             Err(err) => self.errorReceived(format!("{}", err)),
         }
@@ -439,46 +420,7 @@ impl KeepassRx {
     /// in QML from the same scope as this method call.
     #[with_executor]
     pub fn importDatabase(&self, path: String) {
-        let copy_file = move || -> Result<(String, QDateTime)> {
-            let source = Path::new(&path);
-            let db_name = source
-                .file_name()
-                .ok_or(anyhow!("No filename found"))?
-                .to_string_lossy()
-                .into_owned();
-
-            let dest_dir = imported_databases_path();
-            let dest = dest_dir.join(&db_name);
-
-            if source == dest {
-                return Err(anyhow!("Trying to copy source to the same destination"));
-            }
-
-            debug!("Making directory: {}", dest_dir.display());
-            create_dir_all(&dest_dir)?;
-
-            info!(
-                "Copying database from {} to {}",
-                source.display(),
-                dest.display()
-            );
-
-            if dest.exists() && dest.is_dir() {
-                warn!(
-                    "{} is a directory for some reason. Removing.",
-                    dest.display()
-                );
-                remove_dir_all(&dest)?;
-            }
-
-            let bytes_copied = std::fs::copy(&source, &dest)?;
-            info!("Copied {} bytes", bytes_copied);
-
-            let modified = dest.metadata()?.modified()?;
-            Ok((db_name, qdatetime_from_system_time(modified)))
-        };
-
-        match copy_file() {
+        match import_database_file(&path) {
             Ok((db_name, last_modified)) => self.databaseImported(
                 QString::from(db_name),
                 RxDbType::Imported,

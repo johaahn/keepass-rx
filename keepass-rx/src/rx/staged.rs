@@ -186,10 +186,10 @@ pub struct StagedChange {
 
 impl StagedEdit {
     pub fn entry_changed(&self, sha256: &[u8; 32], current: Option<&EntrySnapshot>) -> bool {
-        let new = self
-            .edit
-            .entry_edit()
-            .is_some_and(|edit| edit.new_in.is_some());
+        let new = match &self.edit {
+            RxEdit::UpdateGroup(edit) => edit.new_in.is_some(),
+            edit => edit.entry_edit().is_some_and(|edit| edit.new_in.is_some()),
+        };
         if new && current.is_none() {
             return false;
         }

@@ -17,10 +17,12 @@ pub enum RxStagedKind {
 impl From<&RxEdit> for RxStagedKind {
     fn from(edit: &RxEdit) -> Self {
         match edit {
-            RxEdit::UpdateEntry(_) => Self::Update,
+            RxEdit::UpdateEntry(_) | RxEdit::UpdateGroup(_) => Self::Update,
+            RxEdit::MoveEntry(_) | RxEdit::MoveGroup(_) => Self::Update,
             RxEdit::DeleteEntry(delete) if delete.permanent => Self::DeletePermanently,
-            RxEdit::DeleteEntry(_) => Self::Delete,
-            RxEdit::RestoreEntry(_) => Self::Restore,
+            RxEdit::DeleteGroup(delete) if delete.permanent => Self::DeletePermanently,
+            RxEdit::DeleteEntry(_) | RxEdit::DeleteGroup(_) => Self::Delete,
+            RxEdit::RestoreEntry(_) | RxEdit::RestoreGroup(_) => Self::Restore,
         }
     }
 }

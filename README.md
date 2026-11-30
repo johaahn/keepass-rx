@@ -69,14 +69,14 @@ CLI.
  - [x] Make a clear distinction between "imported" databases (from
        ContentHub) and "synced" databases (via external unconfined
        program).
- - [ ] Edit and Save Databases
+ - [x] Edit and Save Databases
    - [x] Safely save databases.
    - [x] Edit basic fields.
    - [x] Create entries.
    - [x] Delete entries.
-   - [ ] Create groups.
-   - [ ] Delete groups.
-   - [ ] Move entries between groups.
+   - [x] Create groups.
+   - [x] Delete groups.
+   - [x] Move entries between groups.
 
 ## Development
 

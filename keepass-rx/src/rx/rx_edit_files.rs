@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use keepass::db::{CustomIconId, Database, Entry, EntryId, EntryTrack, Icon, Value};
+use keepass::db::{CustomIconId, Database, EntryId, EntryTrack, Icon, Value};
 use secstr::SecStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -102,8 +102,8 @@ pub(crate) fn apply_icon(tracked: &mut EntryTrack<'_>, choice: IconChoice) {
     }
 }
 
-pub(crate) fn icon_matches(db: &Database, entry: &Entry, icon: &RxIconEdit) -> bool {
-    match (icon, entry.icon()) {
+pub(crate) fn icon_matches(db: &Database, current: Option<&Icon>, icon: &RxIconEdit) -> bool {
+    match (icon, current) {
         (RxIconEdit::Builtin(id), Some(Icon::BuiltIn(current))) => id == current,
         (RxIconEdit::Existing(uuid), Some(Icon::Custom(current))) => current.uuid() == *uuid,
         (RxIconEdit::New(Some(data)), Some(Icon::Custom(current))) => db

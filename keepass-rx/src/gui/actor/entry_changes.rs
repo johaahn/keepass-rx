@@ -11,7 +11,8 @@ use crate::gui::save_auth::AuthPurpose;
 use crate::rx::staged::StagedEdit;
 use crate::rx::{
     EditValue, EditValues, RxDatabase, RxEdit, RxEntryEdit, custom_icon_values,
-    edit_values_to_map, known_tags, new_entry_values,
+    edit_values_to_map, group_values, known_tags, move_targets, new_entry_values,
+    new_group_values,
 };
 
 #[derive(Message)]
@@ -19,6 +20,25 @@ use crate::rx::{
 pub struct GetNewEntryForEdit {
     pub entry_uuid: Uuid,
     pub group_uuid: Uuid,
+}
+
+#[derive(Message)]
+#[rtype(result = "()")]
+pub struct GetGroup {
+    pub group_uuid: Uuid,
+}
+
+#[derive(Message)]
+#[rtype(result = "()")]
+pub struct GetNewGroup {
+    pub group_uuid: Uuid,
+    pub parent_uuid: Uuid,
+}
+
+#[derive(Message)]
+#[rtype(result = "()")]
+pub struct GetMoveTargets {
+    pub item_uuid: Uuid,
 }
 
 /// Deletes or restores an entry.
@@ -58,6 +78,39 @@ impl Handler<GetNewEntryForEdit> for KeepassRxActor {
     }
 }
 
+impl Handler<GetGroup> for KeepassRxActor {
+    type Result = ();
+    fn handle(&mut self, msg: GetGroup, _: &mut Self::Context) {
+        self.with_db(|gui, db| match group_values(db, msg.group_uuid) {
+            Some(values) => gui.groupReceived(edit_values_to_map(&values)),
+            None => gui.errorReceived(format!("Group {} not found", msg.group_uuid)),
+        });
+    }
+}
+
+impl Handler<GetNewGroup> for KeepassRxActor {
+    type Result = ();
+    fn handle(&mut self, msg: GetNewGroup, _: &mut Self::Context) {
+        self.with_db(|gui, db| match db.get_group(msg.parent_uuid) {
+            Some(_) => {
+                let values = new_group_values(msg.group_uuid, msg.parent_uuid);
+                gui.groupReceived(edit_values_to_map(&values));
+            }
+            None => gui.errorReceived(format!("Group {} not found", msg.parent_uuid)),
+        });
+    }
+}
+
+impl Handler<GetMoveTargets> for KeepassRxActor {
+    type Result = ();
+    fn handle(&mut self, msg: GetMoveTargets, _: &mut Self::Context) {
+        self.with_db(|gui, db| {
+            let targets = move_targets(db, msg.item_uuid);
+            gui.moveTargetsReceived(edit_values_to_map(&targets));
+        });
+    }
+}
+
 impl KeepassRxActor {
     /// The group a restored draft of a new entry goes into: the root group
     /// when its own group is gone.
@@ -65,7 +118,9 @@ impl KeepassRxActor {
         let app_state = self.app_state.pinned();
         let app_state = app_state.borrow();
         match app_state.curr_db_ref() {
-            Ok(db) if db.get_group(group).is_none() => db.root_group().uuid,
+            Ok(db) if db.get_group(group).is_none() || db.in_recycle_bin(group) => {
+                db.root_group().uuid
+            }
             _ => group,
         }
     }
@@ -89,8 +144,20 @@ impl KeepassRxActor {
         if let Some(edit) = edit.entry_edit() {
             return QString::from(edit.title.as_str());
         }
+        if let RxEdit::UpdateGroup(edit) = edit {
+            return QString::from(edit.name.as_str());
+        }
         let app_state = self.app_state.pinned();
         let app_state = app_state.borrow();
+        if let RxEdit::DeleteGroup(_) | RxEdit::RestoreGroup(_) | RxEdit::MoveGroup(_) = edit {
+            let group = app_state
+                .curr_db_ref()
+                .ok()
+                .and_then(|db| db.get_group(edit.uuid()));
+            return group
+                .map(|group| QString::from(group.name.as_str()))
+                .unwrap_or_default();
+        }
         let entry = app_state
             .curr_db_ref()
             .ok()
@@ -152,7 +219,7 @@ impl KeepassRxActor {
         };
         let source = plan.source.clone();
         info!("Changing entry {uuid}");
-        let restored = matches!(msg.edit, RxEdit::RestoreEntry(_));
+        let kind = msg.edit.clone();
         Box::pin(
             self.run_save(plan, msg.edit, Some(staged))
                 .map(move |result, this, ctx| {
@@ -163,10 +230,16 @@ impl KeepassRxActor {
                     }
                     this.report_save(result, source, |gui| {
                         let uuid = QString::from(uuid.to_string());
-                        if restored {
-                            gui.entryRestored(uuid);
-                        } else {
-                            gui.entryDeleted(uuid);
+                        match kind {
+                            RxEdit::RestoreEntry(_) => gui.entryRestored(uuid),
+                            RxEdit::MoveEntry(_) => gui.entrySaved(uuid),
+                            RxEdit::UpdateGroup(_)
+                            | RxEdit::RestoreGroup(_)
+                            | RxEdit::MoveGroup(_) => {
+                                gui.groupSaved(uuid)
+                            }
+                            RxEdit::DeleteGroup(_) => gui.groupDeleted(uuid),
+                            _ => gui.entryDeleted(uuid),
                         }
                     });
                 }),

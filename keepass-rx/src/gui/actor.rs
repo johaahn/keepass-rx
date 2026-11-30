@@ -20,7 +20,9 @@ use zeroize::{Zeroize, Zeroizing};
 mod entry_changes;
 
 use entry_changes::values_for_edit;
-pub use entry_changes::{ChangeEntry, GetNewEntryForEdit};
+pub use entry_changes::{
+    ChangeEntry, GetGroup, GetMoveTargets, GetNewEntryForEdit, GetNewGroup,
+};
 
 use super::{KeepassRx, RxDbType};
 use crate::app::{AppState, KeyFile};

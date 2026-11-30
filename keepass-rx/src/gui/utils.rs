@@ -1,7 +1,9 @@
-use anyhow::Result;
+use anyhow::{Result, anyhow};
 use chrono::{DateTime, Datelike, Local, Timelike};
 use log::{debug, error, info, warn};
 use qmeta_async::with_executor;
+use std::fs::{create_dir_all, remove_dir_all};
+use std::path::Path;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
@@ -11,16 +13,18 @@ use std::str::FromStr;
 use uuid::Uuid;
 
 use secstr::SecUtf8;
+use unicase::UniCase;
 use zeroize::Zeroizing;
 
 use super::actor::{
-    ChangeEntry, DiscardDraft, GetEntryForEdit, GetNewEntryForEdit, ResolveStagedEdit,
-    SaveCredential, SaveDraft, SaveEntry, StagedChoice,
+    ChangeEntry, DiscardDraft, GetEntryForEdit, GetGroup, GetMoveTargets, GetNewEntryForEdit,
+    GetNewGroup,
+    ResolveStagedEdit, SaveCredential, SaveDraft, SaveEntry, StagedChoice,
 };
 use super::{KeepassRx, RxDbType};
 use crate::rx::{
-    EditFiles, RxEdit, RxEntryDelete, RxEntryEdit, RxEntryRestore, edit_values_from_map,
-    validate_edit_values,
+    EditFiles, RxEdit, RxEntryDelete, RxEntryEdit, RxEntryRestore, RxGroupDelete, RxGroupEdit,
+    RxGroupRestore, RxMove, edit_values_from_map, validate_edit_values,
 };
 use qmetaobject::{QDate, QDateTime, QString, QTime, QVariant, QVariantList, QVariantMap};
 
@@ -127,6 +131,45 @@ pub fn move_old_dirs_and_files() -> Result<()> {
     Ok(())
 }
 
+pub fn import_database_file(path: &str) -> Result<(String, QDateTime)> {
+    let source = Path::new(&path);
+    let db_name = source
+        .file_name()
+        .ok_or(anyhow!("No filename found"))?
+        .to_string_lossy()
+        .into_owned();
+
+    let dest_dir = imported_databases_path();
+    let dest = dest_dir.join(&db_name);
+
+    if source == dest {
+        return Err(anyhow!("Trying to copy source to the same destination"));
+    }
+
+    debug!("Making directory: {}", dest_dir.display());
+    create_dir_all(&dest_dir)?;
+
+    info!(
+        "Copying database from {} to {}",
+        source.display(),
+        dest.display()
+    );
+
+    if dest.exists() && dest.is_dir() {
+        warn!(
+            "{} is a directory for some reason. Removing.",
+            dest.display()
+        );
+        remove_dir_all(&dest)?;
+    }
+
+    let bytes_copied = std::fs::copy(&source, &dest)?;
+    info!("Copied {} bytes", bytes_copied);
+
+    let modified = dest.metadata()?.modified()?;
+    Ok((db_name, qdatetime_from_system_time(modified)))
+}
+
 pub fn save_entry_message(
     entry_uuid: &QString,
     values: QVariantMap,
@@ -196,6 +239,62 @@ pub fn qdatetime_from_system_time(time: SystemTime) -> QDateTime {
 }
 
 impl KeepassRx {
+    pub(super) fn list_databases(&self) -> Result<()> {
+        fn last_modified_datetime(db: &std::fs::DirEntry) -> Result<QDateTime> {
+            Ok(qdatetime_from_system_time(db.metadata()?.modified()?))
+        }
+
+        let want_file = |db: &std::fs::DirEntry| -> bool {
+            match db.file_name().into_string() {
+                Ok(file_str) => file_str.ends_with(".kdbx") || file_str.ends_with(".kdb"),
+                Err(os_str) => {
+                    let file_str = os_str.to_string_lossy();
+                    file_str.ends_with(".kdbx") || file_str.ends_with(".kdb")
+                }
+            }
+        };
+
+        create_dir_all(&imported_databases_path())?;
+        create_dir_all(&synced_databases_path())?;
+
+        let imported_dbs = std::fs::read_dir(imported_databases_path())?;
+        let synced_dbs = std::fs::read_dir(synced_databases_path())?;
+        let mut dbs = vec![];
+
+        struct DbListing(std::fs::DirEntry, RxDbType);
+
+        for db in imported_dbs {
+            let db = db?;
+            if want_file(&db) {
+                dbs.push(DbListing(db, RxDbType::Imported));
+            }
+        }
+
+        for db in synced_dbs {
+            let db = db?;
+            if want_file(&db) {
+                dbs.push(DbListing(db, RxDbType::Synced));
+            }
+        }
+
+        dbs.sort_by(|DbListing(this, _), DbListing(that, _)| {
+            let name1 = UniCase::new(this.file_name().to_string_lossy()).to_folded_case();
+            let name2 = UniCase::new(that.file_name().to_string_lossy()).to_folded_case();
+            name1.cmp(&name2)
+        });
+
+        for DbListing(db, db_type) in dbs {
+            let last_modified = last_modified_datetime(&db)?;
+            self.databaseImported(
+                QString::from(db.file_name().to_string_lossy().to_string()),
+                db_type,
+                last_modified,
+            );
+        }
+
+        Ok(())
+    }
+
     #[with_executor]
     pub(super) fn resolve_staged_edit(&self, choice: QString) {
         match StagedChoice::parse(&choice.to_string()) {
@@ -256,6 +355,98 @@ impl KeepassRx {
     ) {
         self.change_entry(entry_uuid, credential, |uuid| {
             RxEdit::DeleteEntry(RxEntryDelete { uuid, permanent })
+        });
+    }
+
+    #[with_executor]
+    pub(super) fn get_group(&self, group_uuid: QString) {
+        match Uuid::from_str(&group_uuid.to_string()) {
+            Ok(group_uuid) => {
+                actix::spawn(self.actor_ref().send(GetGroup { group_uuid }));
+            }
+            Err(err) => self.errorReceived(err.to_string()),
+        }
+    }
+
+    pub(super) fn save_group(
+        &self,
+        group_uuid: QString,
+        values: QVariantMap,
+        credential: QString,
+    ) {
+        let values = edit_values_from_map(values);
+        let edit = Uuid::from_str(&group_uuid.to_string())
+            .map_err(|err| err.to_string())
+            .and_then(|uuid| {
+                RxGroupEdit::from_values_with_files(uuid, &values, &self.edit_files.borrow())
+                    .map_err(|err| err.to_string())
+            });
+        match edit {
+            Ok(edit) => {
+                self.change_entry(group_uuid, credential, |_| RxEdit::UpdateGroup(edit))
+            }
+            Err(message) => self.entrySaveFailed(QString::from(message), false),
+        }
+    }
+
+    #[with_executor]
+    pub(super) fn get_new_group(&self, group_uuid: QString, parent_uuid: QString) {
+        let parse = |uuid: QString| Uuid::from_str(&uuid.to_string());
+        match (parse(group_uuid), parse(parent_uuid)) {
+            (Ok(group_uuid), Ok(parent_uuid)) => {
+                actix::spawn(self.actor_ref().send(GetNewGroup {
+                    group_uuid,
+                    parent_uuid,
+                }));
+            }
+            (Err(err), _) | (_, Err(err)) => self.errorReceived(err.to_string()),
+        }
+    }
+
+    #[with_executor]
+    pub(super) fn get_move_targets(&self, item_uuid: QString) {
+        match Uuid::from_str(&item_uuid.to_string()) {
+            Ok(item_uuid) => {
+                actix::spawn(self.actor_ref().send(GetMoveTargets { item_uuid }));
+            }
+            Err(err) => self.errorReceived(err.to_string()),
+        }
+    }
+
+    pub(super) fn move_item(
+        &self,
+        uuid: QString,
+        target_uuid: QString,
+        credential: QString,
+        group: bool,
+    ) {
+        match Uuid::from_str(&target_uuid.to_string()) {
+            Ok(to) => self.change_entry(uuid, credential, |uuid| {
+                let change = RxMove { uuid, to };
+                if group {
+                    RxEdit::MoveGroup(change)
+                } else {
+                    RxEdit::MoveEntry(change)
+                }
+            }),
+            Err(err) => self.entrySaveFailed(QString::from(err.to_string()), false),
+        }
+    }
+
+    pub(super) fn restore_group(&self, group_uuid: QString, credential: QString) {
+        self.change_entry(group_uuid, credential, |uuid| {
+            RxEdit::RestoreGroup(RxGroupRestore { uuid })
+        });
+    }
+
+    pub(super) fn delete_group(
+        &self,
+        group_uuid: QString,
+        permanent: bool,
+        credential: QString,
+    ) {
+        self.change_entry(group_uuid, credential, |uuid| {
+            RxEdit::DeleteGroup(RxGroupDelete { uuid, permanent })
         });
     }
 

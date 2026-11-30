@@ -16,6 +16,7 @@ ListItem {
     readonly property string title: theEntry.title
     readonly property string notes: theEntry.notes
     readonly property string iconSource: applicationWindow.iconSource(theEntry.iconPath, theEntry.iconBuiltin)
+    readonly property bool isGroup: theEntry.itemType == 'Group'
     readonly property bool isTotp: theEntry.hasTOTP && keepassrx.viewMode == 'Totp'
 
     signal groupActivated()
@@ -43,6 +44,11 @@ ListItem {
             }
         }
         onEntryDeleted: {
+            if (entryItem.isGrouping()) {
+                theEntry.refresh();
+            }
+        }
+        onGroupSaved: {
             if (entryItem.isGrouping()) {
                 theEntry.refresh();
             }

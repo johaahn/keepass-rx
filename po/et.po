@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-10-30 15:14+0000\n"
-"PO-Revision-Date: 2026-04-24 10:09+0000\n"
+"PO-Revision-Date: 2026-12-01 22:51+0000\n"
 "Last-Translator: Priit Jõerüüt <jrthwlate@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Estonian <https://hosted.weblate.org/projects/ubports/"
 "keepassrx/et/>\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.17.1-dev\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 msgid "Copy Username"
 msgstr "Kopeeri kasutajanimi"
@@ -62,6 +62,8 @@ msgid ""
 "Databases in <a href=\"file://~/.local/share/keepassrx.projectmoon/"
 "synced\">%1</a> will automatically show up in the list."
 msgstr ""
+"<a href=\"file://~/.local/share/keepassrx.projectmoon/synced\">%1</a> "
+"kasutas leiduvad andmebaasid saavad olema loendis nähtavad automaatselt."
 
 msgid "Last Modified: %1"
 msgstr "Viimati muudetud: %1"
@@ -303,7 +305,7 @@ msgstr "%1 on kopeeritud lõikelauale (30 sek)"
 
 msgctxt "Page header for single entry"
 msgid "Untitled Entry"
-msgstr ""
+msgstr "Pealkirjata kirje"
 
 msgid "Attachments"
 msgstr "Failid/manused"
@@ -443,40 +445,40 @@ msgid "Saved Searches"
 msgstr "Salvestatud otsingud"
 
 msgid "View details"
-msgstr ""
+msgstr "Vaata üksikasju"
 
 msgid "Copy username"
-msgstr ""
+msgstr "Kopeeri kasutajanimi"
 
 msgid "Copy password"
-msgstr ""
+msgstr "Kopeeri salasõna"
 
 msgid "Copy 2FA code"
-msgstr ""
+msgstr "Kopeeri 2FA-kood"
 
 msgid "Copy to clipboard"
-msgstr ""
+msgstr "Kopeeri lõikelauale"
 
 msgid "Hide"
-msgstr ""
+msgstr "Peida"
 
 msgid "Show"
-msgstr ""
+msgstr "Näita"
 
 msgid "Database locked"
-msgstr ""
+msgstr "Andmebaas on lukustatud"
 
 msgid "Password copied"
-msgstr ""
+msgstr "Salasõna on kopeeritud"
 
 msgid "2FA code copied"
-msgstr ""
+msgstr "2FA-kood on kopeeritud"
 
 msgid "Username copied"
-msgstr ""
+msgstr "Kasutajanimi on kopeeritud"
 
 msgid "Clipboard cleared."
-msgstr ""
+msgstr "Lõikelaud on tühjendatud."
 
 msgid "Token '%1' copied. Valid for %2"
 msgstr ""
@@ -485,45 +487,47 @@ msgid ""
 "KeePassRX is a password manager for KeePass databases. It is licensed under "
 "the GNU AGPL v3 license."
 msgstr ""
+"KeePassRX on KeePass-vormingus andmebaasi kasutav salasõnahaldur. Rakendus "
+"on litsentseeritud GNU AGPL v3 litsentsi alusel."
 
 msgid "Select database"
-msgstr ""
+msgstr "Vali andmebaas"
 
 msgid "Refresh"
-msgstr ""
+msgstr "Värskenda andmeid"
 
 msgid "No databases"
-msgstr ""
+msgstr "Andmebaase pole"
 
 msgid "Pull down to add a database."
-msgstr ""
+msgstr "Andmebaasi lisamiseks viipa ülalt alla."
 
 msgid "Last modified: %1"
-msgstr ""
+msgstr "Viimati muudetud: %1"
 
 msgid "Delete"
-msgstr ""
+msgstr "Kustuta"
 
 msgid "Deleting"
-msgstr ""
+msgstr "Kustutan"
 
 msgid "Error: %1"
-msgstr ""
+msgstr "Viga: %1"
 
 msgid "Master password"
-msgstr ""
+msgstr "Üldsalasõna"
 
 msgid "Database accent colors"
-msgstr ""
+msgstr "Andmebaasi aktsentvärvid"
 
 msgid "Tint entries with the color assigned to them in the database."
 msgstr ""
 
 msgid "Show recycle bin"
-msgstr ""
+msgstr "Näita prügikasti"
 
 msgid "Include entries from the database's recycle bin group while browsing."
-msgstr ""
+msgstr "Sisu sirvimisel kuva ka prügikast ja võimalda vaadata selle sisu."
 
 msgid ""
 "Offer a Lock action that locks the database with your master password "
@@ -539,7 +543,7 @@ msgid ""
 msgstr ""
 
 msgid "There is no locked database"
-msgstr ""
+msgstr "Lukustatud andmebaasi pole"
 
 msgid "Error: %1. Wrong passcode?"
 msgstr ""
@@ -548,43 +552,43 @@ msgid "Saved %1"
 msgstr ""
 
 msgid "Export to"
-msgstr ""
+msgstr "Ekspordi asukohta"
 
 msgid "Cannot preview this file type"
-msgstr ""
+msgstr "Selle faili eelvaadet pole võimalik kuvada"
 
 msgid "Pull down to export the attachment."
-msgstr ""
+msgstr "Manuse eksportimiseks viipa ülalt alla."
 
 msgid "All entries"
-msgstr ""
+msgstr "Kõik kirjed"
 
 msgid "Special categories"
-msgstr ""
+msgstr "Erinevad kategooriad"
 
 msgid "2FA codes"
-msgstr ""
+msgstr "2FA-koodid"
 
 msgid "Saved searches"
-msgstr ""
+msgstr "Salvestatud otsingud"
 
 msgid "No entries"
-msgstr ""
+msgstr "Kirjeid pole"
 
 msgid "Password (Entropy: %1 bits)"
-msgstr ""
+msgstr "Salasõna (entroopia: %1 bitti)"
 
 msgid "Untitled entry"
-msgstr ""
+msgstr "Pealkirjata kirje"
 
 msgid "Unable to open attachment."
-msgstr ""
+msgstr "Manuse avamine ei õnnestu."
 
 msgid "TOTP (valid for %1)"
-msgstr ""
+msgstr "TOTP (kehtib kuni %1)"
 
 msgid "Other fields"
-msgstr ""
+msgstr "Muud väljad"
 
 #~ msgid "Tap to copy"
 #~ msgstr "Kopeerimiseks klõpsa"

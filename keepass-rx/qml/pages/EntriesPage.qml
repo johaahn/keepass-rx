@@ -221,18 +221,8 @@ Page {
             }
         ]
 
-        trailingActionBar.numberOfSlots: 3
+        trailingActionBar.numberOfSlots: 2
         trailingActionBar.actions: [
-            Action {
-                name: "View Mode"
-                // TRANSLATORS: Method of showing entries: by container or by template type.
-                text: i18n.tr("View Mode")
-                iconName: "filters"
-                onTriggered: {
-                    PopupUtils.open(viewModeDialog);
-                }
-            },
-
             Action {
                 name: "Search"
                 // TRANSLATORS: Initiate (or stop) the search action.
@@ -257,33 +247,15 @@ Page {
             },
 
             Action {
-                name: "About"
-                text: i18n.tr("About")
-                iconName: "info"
+                name: "Lock or Close"
+                text: SettingsBridge.databaseLocking ? i18n.tr("Lock or Close") : i18n.tr("Close Database")
+                iconName: SettingsBridge.databaseLocking ? "lock" : "close"
                 onTriggered: {
-                    pageStack.addPageToNextColumn(adaptiveLayout.primaryPage, aboutPage)
-                }
-            },
-
-            Action {
-                name: "Lock"
-                enabled: SettingsBridge.databaseLocking
-                visible: SettingsBridge.databaseLocking
-                // TRANSLATORS: Lock (NOT close) an open database.
-                text: i18n.tr('Lock Database')
-                iconName: "lock"
-                onTriggered: {
-                    lockDatabase();
-                }
-            },
-
-            Action {
-                name: "Close"
-                // TRANSLATORS: Close (NOT lock) an open database.
-                text: i18n.tr('Close Database')
-                iconName: "close"
-                onTriggered: {
-                    closeDatabase();
+                    if (SettingsBridge.databaseLocking) {
+                        PopupUtils.open(lockOrCloseDialog);
+                    } else {
+                        closeDatabase();
+                    }
                 }
             }
         ]
@@ -291,95 +263,49 @@ Page {
 
     header: searchMode ? opsBar : regularHeader
 
-    Item {
-        id: changeViewMode
+    Component {
+        id: lockOrCloseDialog
 
-        Component {
-            id: viewModeDialog
+        Dialog {
+            id: lockOrCloseDialogue
+            title: i18n.tr("Lock or Close Database?")
 
-            Dialog {
-                id: viewModeDialogInner
-                // TRANSLATORS: Change list of entries that are shown (all, templated, 2fa, etc).
-                title: i18n.tr("Change View")
-
-                ListModel {
-                    id: viewModes
-                    ListElement {
-                        name: "All"
-                        menuText: QT_TR_NOOP("All Entries")
-                        // TRANSLATORS: Keep sentence as short as possible.
-                        description: QT_TR_NOOP("All groups and entries.")
-                    }
-                    ListElement {
-                        name: "Templates"
-                        menuText: QT_TR_NOOP("Special Categories")
-                        // TRANSLATORS: Keep sentence as short as possible.
-                        description: QT_TR_NOOP("Entries grouped by template.")
-                    }
-                    ListElement {
-                        name: "Totp";
-                        menuText: QT_TR_NOOP("2FA Codes")
-                        // TRANSLATORS: Two-factor/OTP codes. Keep sentence as short as possible.
-                        description: QT_TR_NOOP("Entries with 2FA codes.")
-                    }
-                    ListElement {
-                        name: "Tags";
-                        menuText: QT_TR_NOOP("Tags")
-                        // TRANSLATORS: Lists of tagged entries. Keep sentence as short as possible.
-                        description: QT_TR_NOOP("Entries grouped by tag.")
-                    }
-                    ListElement {
-                        name: "SavedSearches";
-                        menuText: QT_TR_NOOP("Saved Searches")
-                        // TRANSLATORS: Keep sentence as short as possible.
-                        description: QT_TR_NOOP("Entries matching search queries.")
-                    }
-                }
-
-                Component {
-                    id: viewModeDelegate
-                    OptionSelectorDelegate { text: i18n.tr(menuText); subText: i18n.tr(description) }
-                }
-
-                OptionSelector {
-                    id: viewModeSelector
-                    // TRANSLATORS: Select the list of entries that are shown
-                    text: i18n.tr("Select View")
-                    expanded: true
-                    model: viewModes
-                    delegate: viewModeDelegate
-                    selectedIndex: getSelectedView()
-                }
-
-                function getSelectedView() {
-                    for (let c = 0; c < viewModes.count; c++) {
-                        const item = viewModes.get(c);
-                        if (item.name == keepassrx.viewMode) {
-                            return c;
-                        }
-                    }
-
-                    return 0; // All entries (default)
-                }
-
-                Button {
-                    text: i18n.tr("Select")
-                    color: LomiriColors.green
-                    onClicked: {
-                        const selection = viewModes.get(viewModeSelector.selectedIndex);
-                        keepassrx.viewMode = selection.name;
-                        PopupUtils.close(viewModeDialogInner)
-                    }
-                }
-
-                Button {
-                    text: i18n.tr("Cancel")
-                    color: LomiriColors.silk
-                    onClicked: {
-                        PopupUtils.close(viewModeDialogInner)
-                    }
+            Button {
+                text: i18n.tr("Lock Database")
+                color: theme.palette.normal.positive
+                onClicked: {
+                    PopupUtils.close(lockOrCloseDialogue);
+                    lockDatabase();
                 }
             }
+
+            Button {
+                text: i18n.tr("Close Database")
+                onClicked: {
+                    PopupUtils.close(lockOrCloseDialogue);
+                    closeDatabase();
+                }
+            }
+
+            Button {
+                text: i18n.tr("Cancel")
+                onClicked: PopupUtils.close(lockOrCloseDialogue)
+            }
+        }
+    }
+
+    BottomEdge {
+        id: viewBottomEdge
+        height: parent.height - units.gu(6)
+        hint.text: i18n.tr("View")
+        hint.visible: !searchMode
+        hint.flickable: entriesList
+
+        contentComponent: ViewOptions {
+            width: viewBottomEdge.width
+            height: viewBottomEdge.height
+            outsideHeight: viewBottomEdge.parent.height - viewBottomEdge.height
+            onDismissed: viewBottomEdge.collapse()
         }
     }
 

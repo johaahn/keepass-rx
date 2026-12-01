@@ -4,10 +4,21 @@ import "../components"
 import Qt.labs.settings 1.0
 
 Page {
+    id: settingsPage
+
     header: PageHeader {
         id: header
         // TRANSLATORS: Page header for the settings.
         title: i18n.tr("Settings")
+
+        trailingActionBar.actions: [
+            Action {
+                name: "About"
+                text: i18n.tr("About")
+                iconName: "info"
+                onTriggered: pageStack.addPageToNextColumn(settingsPage, aboutPage)
+            }
+        ]
     }
 
     Flickable {
@@ -62,21 +73,6 @@ Page {
                     onCheckedChanged: {
                         if (checked != SettingsBridge.showAccents) {
                             SettingsBridge.showAccents = checked;
-                        }
-                    }
-                }
-            }
-
-            SettingsItem {
-                // TRANSLATORS: Whether or not to show the recycling bin group of deleted password entries.
-                title: i18n.tr('Show the "Recycle Bin" Group')
-                // TRANSLATORS: Description of the "Show recycle bin group" setting.
-                description: i18n.tr('This group contains all the deleted entries')
-                control: Switch {
-                    checked: SettingsBridge.showRecycleBin
-                    onCheckedChanged: {
-                        if (checked != SettingsBridge.showRecycleBin) {
-                            SettingsBridge.showRecycleBin = checked;
                         }
                     }
                 }

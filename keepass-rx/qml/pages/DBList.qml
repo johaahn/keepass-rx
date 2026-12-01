@@ -77,13 +77,6 @@ Page {
                 text: i18n.tr("Settings")
                 iconName: "settings"
                 onTriggered: { pageStack.addPageToNextColumn(dbListPage, settingsPage) }
-            },
-
-            Action {
-                name: "About"
-                text: i18n.tr("About")
-                iconName: "info"
-                onTriggered: { pageStack.addPageToNextColumn(dbListPage, aboutPage) }
             }
         ]
     }

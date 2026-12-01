@@ -111,13 +111,6 @@ Page {
                 text: i18n.tr("Settings")
                 iconName: "settings"
                 onTriggered: { pageStack.addPageToNextColumn(openDbPage, settingsPage) }
-            },
-
-            Action {
-                name: "About"
-                text: i18n.tr("About")
-                iconName: "info"
-                onTriggered: { pageStack.addPageToNextColumn(openDbPage, aboutPage) }
             }
         ]
     }

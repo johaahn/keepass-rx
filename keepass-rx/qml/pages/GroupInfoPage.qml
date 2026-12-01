@@ -90,19 +90,6 @@ Page {
                 )
             },
             Action {
-                name: "Move"
-                text: i18n.tr("Move")
-                iconName: "retweet"
-                visible: keepassrx.canEdit && groupInfoPage.group !== null
-                    && !groupInfoPage.group.isRoot && !groupInfoPage.group.inRecycleBin
-                enabled: !keepassrx.saving
-                onTriggered: pageStack.addPageToNextColumn(
-                    groupInfoPage,
-                    Qt.resolvedUrl("MoveToGroupPage.qml"),
-                    { itemUuid: groupInfoPage.groupUuid, itemTitle: groupInfoPage.groupName, isGroup: true }
-                )
-            },
-            Action {
                 name: "Restore"
                 text: i18n.tr("Restore")
                 iconName: "undo"

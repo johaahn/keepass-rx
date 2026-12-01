@@ -75,6 +75,21 @@ Dialog {
 
         VerticalScrollDecorator {}
 
+        PullDownMenu {
+            visible: !editPage.isNew && editPage.group !== null && !editPage.group.isRoot
+                && !editPage.group.inRecycleBin
+
+            MenuItem {
+                text: Tr.tr("Move")
+                onClicked: pageStack.push(Qt.resolvedUrl("MoveToGroupPage.qml"), {
+                    itemUuid: editPage.groupUuid,
+                    itemTitle: editPage.group.name,
+                    isGroup: true,
+                    returnPage: editPage
+                })
+            }
+        }
+
         Column {
             id: column
             width: parent.width

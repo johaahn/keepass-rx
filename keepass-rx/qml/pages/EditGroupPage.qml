@@ -76,6 +76,18 @@ Page {
                 onTriggered: change.start()
             },
             Action {
+                name: "Move"
+                text: i18n.tr("Move")
+                iconName: "retweet"
+                visible: !isNew && group !== null && !group.isRoot && !group.inRecycleBin
+                enabled: !keepassrx.saving
+                onTriggered: pageStack.addPageToNextColumn(
+                    editGroupPage,
+                    Qt.resolvedUrl("MoveToGroupPage.qml"),
+                    { itemUuid: groupUuid, itemTitle: deletion.entryTitle, isGroup: true }
+                )
+            },
+            Action {
                 id: deleteAction
                 name: "Delete"
                 text: i18n.tr("Delete")

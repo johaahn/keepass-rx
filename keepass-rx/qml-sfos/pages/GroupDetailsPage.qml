@@ -72,17 +72,6 @@ Page {
                 }
             }
             MenuItem {
-                text: Tr.tr("Move")
-                visible: groupPage.group !== null && !groupPage.group.isRoot
-                    && !groupPage.group.inRecycleBin
-                onClicked: pageStack.push(Qt.resolvedUrl("MoveToGroupPage.qml"), {
-                    itemUuid: groupPage.groupUuid,
-                    itemTitle: groupPage.groupName,
-                    isGroup: true,
-                    returnPage: groupPage
-                })
-            }
-            MenuItem {
                 text: Tr.tr("Edit")
                 visible: groupPage.group !== null && !groupPage.group.inRecycleBin
                 onClicked: pageStack.push(Qt.resolvedUrl("EditGroupPage.qml"), {

@@ -224,7 +224,7 @@ impl KeepassRxActor {
             self.run_save(plan, msg.edit, Some(staged))
                 .map(move |result, this, ctx| {
                     this.finish_save(ctx);
-                    let moved = matches!(kind, RxEdit::MoveEntry(_));
+                    let moved = matches!(kind, RxEdit::MoveEntry(_) | RxEdit::MoveGroup(_));
                     if result.is_ok() && !moved {
                         this.pending_restore.take_if(|edit| edit.uuid() == uuid);
                         this.open_draft.take_if(|edit| edit.uuid == uuid);

@@ -46,13 +46,6 @@ Page {
                 text: i18n.tr("Settings")
                 iconName: "settings"
                 onTriggered: { pageStack.addPageToNextColumn(unlockPage, settingsPage) }
-            },
-
-            Action {
-                name: "About"
-                text: i18n.tr("About")
-                iconName: "info"
-                onTriggered: { pageStack.addPageToNextColumn(unlockPage, aboutPage) }
             }
         ]
     }

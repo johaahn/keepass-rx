@@ -38,42 +38,37 @@ Column {
         }
     }
 
-    Flow {
-        x: Theme.horizontalPageMargin
-        width: tagsField.contentWidth
-        spacing: Theme.paddingMedium
+    Rectangle {
+        width: parent.width
+        height: suggestionColumn.height
+        color: Theme.rgba(Theme.highlightBackgroundColor, Theme.highlightBackgroundOpacity)
         visible: tagInput.activeFocus && tagsField.tagList.suggestions.length > 0
 
-        Repeater {
-            model: tagsField.tagList.suggestions
+        Column {
+            id: suggestionColumn
+            width: parent.width
 
-            BackgroundItem {
-                id: suggestion
-                width: Math.min(suggestionLabel.implicitWidth + 2 * Theme.paddingMedium, tagsField.contentWidth)
-                height: Theme.itemSizeExtraSmall
-                highlightedColor: "transparent"
-                onClicked: tagsField.choose(modelData)
+            Repeater {
+                model: tagsField.tagList.suggestions
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: height / 2
-                    color: Theme.rgba(Theme.highlightBackgroundColor, suggestion.highlighted ? Theme.opacityFaint : 0)
-                    border.width: 1
-                    border.color: suggestion.highlighted ? Theme.highlightColor : Theme.secondaryColor
-                }
+                BackgroundItem {
+                    id: suggestion
+                    width: suggestionColumn.width
+                    height: Theme.itemSizeSmall
+                    onClicked: tagsField.choose(modelData)
 
-                Label {
-                    id: suggestionLabel
-                    anchors {
-                        left: parent.left
-                        right: parent.right
-                        margins: Theme.paddingMedium
-                        verticalCenter: parent.verticalCenter
+                    Label {
+                        anchors {
+                            left: parent.left
+                            right: parent.right
+                            margins: Theme.horizontalPageMargin
+                            verticalCenter: parent.verticalCenter
+                        }
+                        text: Theme.highlightText(modelData, tagInput.text.trim(), Theme.highlightColor)
+                        textFormat: Text.StyledText
+                        truncationMode: TruncationMode.Fade
+                        color: suggestion.highlighted ? Theme.highlightColor : Theme.primaryColor
                     }
-                    text: modelData
-                    font.pixelSize: Theme.fontSizeSmall
-                    truncationMode: TruncationMode.Fade
-                    color: suggestion.highlighted ? Theme.highlightColor : Theme.secondaryColor
                 }
             }
         }
@@ -88,46 +83,14 @@ Column {
         Repeater {
             model: tagsField.tagList.tags
 
-            BackgroundItem {
-                id: chip
-                width: Math.min(chipLabel.implicitWidth + chipIcon.width + 3 * Theme.paddingMedium, tagsField.contentWidth)
-                height: Theme.itemSizeExtraSmall
-                highlightedColor: "transparent"
+            Button {
+                preferredWidth: 0
+                width: Math.min(implicitWidth, tagsField.contentWidth)
+                text: modelData
+                layoutDirection: Qt.RightToLeft
+                icon.source: "image://theme/icon-m-clear"
+                icon.sourceSize: Qt.size(Theme.iconSizeSmall, Theme.iconSizeSmall)
                 onClicked: tagsField.tagList.remove(modelData)
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: height / 2
-                    color: Theme.rgba(Theme.highlightBackgroundColor, chip.highlighted ? Theme.opacityLow : Theme.opacityFaint)
-                }
-
-                Label {
-                    id: chipLabel
-                    anchors {
-                        left: parent.left
-                        leftMargin: Theme.paddingMedium
-                        right: chipIcon.left
-                        rightMargin: Theme.paddingMedium
-                        verticalCenter: parent.verticalCenter
-                    }
-                    text: modelData
-                    font.pixelSize: Theme.fontSizeSmall
-                    truncationMode: TruncationMode.Fade
-                    color: chip.highlighted ? Theme.highlightColor : Theme.primaryColor
-                }
-
-                Icon {
-                    id: chipIcon
-                    anchors {
-                        right: parent.right
-                        rightMargin: Theme.paddingMedium
-                        verticalCenter: parent.verticalCenter
-                    }
-                    width: Theme.iconSizeSmall
-                    height: Theme.iconSizeSmall
-                    source: "image://theme/icon-m-clear"
-                    highlighted: chip.highlighted
-                }
             }
         }
     }

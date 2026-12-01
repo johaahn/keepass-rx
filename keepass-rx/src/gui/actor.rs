@@ -1286,6 +1286,7 @@ impl KeepassRxActor {
                 .map(move |result, this, ctx| {
                     this.finish_save(ctx);
                     this.report_save(result, source, |gui| {
+                        gui.clear_edit_files();
                         gui.entrySaved(QString::from(uuid.to_string()));
                     });
                 }),
@@ -1381,7 +1382,6 @@ impl KeepassRxActor {
                 if let Some(name) = conflict_name {
                     gui.borrow().entrySavedWithConflictCopy(name);
                 }
-                gui.borrow().clear_edit_files();
                 done(&gui.borrow());
             }
             Err(err) => {

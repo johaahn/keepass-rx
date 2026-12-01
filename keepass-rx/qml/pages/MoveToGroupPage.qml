@@ -83,8 +83,8 @@ Page {
             }
         }
 
-        function onEntrySaved(savedUuid) {
-            change.finish(savedUuid);
+        function onEntryMoved(movedUuid) {
+            change.finish(movedUuid);
         }
 
         function onGroupSaved(savedUuid) {

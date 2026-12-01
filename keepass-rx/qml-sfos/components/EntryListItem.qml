@@ -38,6 +38,11 @@ ListItem {
                 theEntry.refresh();
             }
         }
+        onEntryMoved: {
+            if (entryItem.isGrouping()) {
+                theEntry.refresh();
+            }
+        }
         onEntryRestored: {
             if (entryItem.isGrouping()) {
                 theEntry.refresh();

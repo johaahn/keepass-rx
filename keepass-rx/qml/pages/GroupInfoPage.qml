@@ -92,7 +92,7 @@ Page {
             Action {
                 name: "Move"
                 text: i18n.tr("Move")
-                iconName: "send"
+                iconName: "retweet"
                 visible: keepassrx.canEdit && groupInfoPage.group !== null
                     && !groupInfoPage.group.isRoot && !groupInfoPage.group.inRecycleBin
                 enabled: !keepassrx.saving

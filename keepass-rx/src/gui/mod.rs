@@ -344,6 +344,7 @@ pub struct KeepassRx {
     saveAuthMethodChanged: qt_signal!(),
     entryForEditReceived: qt_signal!(entry: QVariantMap),
     entrySaved: qt_signal!(entryUuid: QString),
+    entryMoved: qt_signal!(entryUuid: QString),
     entryDeleted: qt_signal!(entryUuid: QString),
     entryRestored: qt_signal!(entryUuid: QString),
     groupReceived: qt_signal!(group: QVariantMap),

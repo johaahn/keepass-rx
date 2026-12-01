@@ -50,7 +50,7 @@ Page {
             }
         }
 
-        onEntrySaved: change.finish(entryUuid)
+        onEntryMoved: change.finish(entryUuid)
         onGroupSaved: change.finish(groupUuid)
     }
 

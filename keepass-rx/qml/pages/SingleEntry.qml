@@ -386,18 +386,6 @@ Page {
                 onTriggered: openEditor()
             },
             Action {
-                name: "Move"
-                text: i18n.tr("Move")
-                iconName: "send"
-                visible: keepassrx.canEdit && !entryInRecycleBin
-                enabled: !keepassrx.saving
-                onTriggered: pageStack.addPageToNextColumn(
-                    singleEntryPage,
-                    Qt.resolvedUrl("MoveToGroupPage.qml"),
-                    { itemUuid: entryUuid, itemTitle: singleEntryPage.header.title }
-                )
-            },
-            Action {
                 name: "Delete"
                 text: i18n.tr("Delete")
                 iconName: "delete"

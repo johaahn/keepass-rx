@@ -295,6 +295,9 @@ Dialog {
         }
 
         onEntrySaveFailed: {
+            if (!editPage.saveRequested) {
+                return;
+            }
             editPage.saveRequested = false;
             if (editPage.savingPage) {
                 editPage.savingPage.finish("back");
@@ -311,6 +314,20 @@ Dialog {
         contentHeight: column.height + Theme.paddingLarge
 
         VerticalScrollDecorator {}
+
+        PullDownMenu {
+            visible: !editPage.isNew
+
+            MenuItem {
+                text: Tr.tr("Move")
+                enabled: editPage.entry !== null && !editPage.cleared
+                onClicked: pageStack.push(Qt.resolvedUrl("MoveToGroupPage.qml"), {
+                    itemUuid: editPage.entryUuid,
+                    itemTitle: editPage.entry.title.length > 0 ? editPage.entry.title : Tr.tr("Untitled Entry"),
+                    returnPage: editPage
+                })
+            }
+        }
 
         Column {
             id: column

@@ -224,15 +224,19 @@ impl KeepassRxActor {
             self.run_save(plan, msg.edit, Some(staged))
                 .map(move |result, this, ctx| {
                     this.finish_save(ctx);
-                    if result.is_ok() {
+                    let moved = matches!(kind, RxEdit::MoveEntry(_));
+                    if result.is_ok() && !moved {
                         this.pending_restore.take_if(|edit| edit.uuid() == uuid);
                         this.open_draft.take_if(|edit| edit.uuid == uuid);
                     }
                     this.report_save(result, source, |gui| {
+                        if !moved {
+                            gui.clear_edit_files();
+                        }
                         let uuid = QString::from(uuid.to_string());
                         match kind {
                             RxEdit::RestoreEntry(_) => gui.entryRestored(uuid),
-                            RxEdit::MoveEntry(_) => gui.entrySaved(uuid),
+                            RxEdit::MoveEntry(_) => gui.entryMoved(uuid),
                             RxEdit::UpdateGroup(_)
                             | RxEdit::RestoreGroup(_)
                             | RxEdit::MoveGroup(_) => {

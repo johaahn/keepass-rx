@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 12:04+0000\n"
+"POT-Creation-Date: 2026-12-01 14:22+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,17 +18,60 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
+#: qml/components/SavingDialog.qml:21 qml-sfos/components/SavingOverlay.qml:31
+msgid "Saving..."
+msgstr ""
+
+#: qml/components/SavingDialog.qml:29 qml-sfos/components/SavingOverlay.qml:39
+msgid "Do not close the app."
+msgstr ""
+
+#: qml/components/EditIconRow.qml:13 qml/pages/EditIconPage.qml:35
+#: qml/Main.qml:341 qml-sfos/pages/EditEntryPage.qml:354
+#: qml-sfos/pages/EditIconPage.qml:83 qml-sfos/pages/StagedEditPage.qml:25
+#: qml-sfos/pages/EditGroupPage.qml:91
+msgid "Icon"
+msgstr ""
+
+#: qml/components/EditIconRow.qml:14 qml-sfos/pages/EditEntryPage.qml:355
+#: qml-sfos/pages/EditGroupPage.qml:92
+msgid "Choose a built-in icon or import an image"
+msgstr ""
+
+#: qml/components/EditUrlDialog.qml:12 qml/pages/EditUrlsPage.qml:39
+#: qml-sfos/pages/EditUrlDialog.qml:24 qml-sfos/pages/EditUrlsPage.qml:49
+msgid "Add URL"
+msgstr ""
+
+#: qml/components/EditUrlDialog.qml:12 qml-sfos/pages/EditUrlDialog.qml:24
+msgid "Edit URL"
+msgstr ""
+
+#: qml/components/EditUrlDialog.qml:33 qml/pages/EditUrlsPage.qml:45
+#: qml-sfos/pages/EditUrlDialog.qml:25
+msgid "Done"
+msgstr ""
+
+#: qml/components/EditUrlDialog.qml:40 qml/components/SaveCodeDialog.qml:55
+#: qml/components/DeleteEntryAction.qml:71 qml/pages/AttachmentPage.qml:152
+#: qml/pages/EntriesPage.qml:376 qml-sfos/pages/EditEntryPage.qml:339
+#: qml-sfos/pages/DeleteEntryDialog.qml:50 qml-sfos/pages/EditGroupPage.qml:85
+msgid "Cancel"
+msgstr ""
+
 #: qml/components/NotesListItem.qml:13
 #: qml-sfos/components/NotesSummaryItem.qml:29
 msgid "Notes (Modified)"
 msgstr ""
 
 #: qml/components/NotesListItem.qml:13 qml/pages/EditNotesPage.qml:10
-#: qml/pages/SingleEntry.qml:458 qml/Main.qml:321
-#: qml-sfos/components/NotesSummaryItem.qml:29
+#: qml/pages/GroupInfoPage.qml:156 qml/pages/SingleEntry.qml:476
+#: qml/Main.qml:336 qml-sfos/components/NotesSummaryItem.qml:29
 #: qml-sfos/pages/EditNotesPage.qml:21 qml-sfos/pages/EditNotesPage.qml:26
-#: qml-sfos/pages/StagedEditPage.qml:25 qml-sfos/pages/EntryDetailsPage.qml:363
+#: qml-sfos/pages/StagedEditPage.qml:27 qml-sfos/pages/EntryDetailsPage.qml:363
 #: qml-sfos/pages/EntryDetailsPage.qml:369
+#: qml-sfos/pages/GroupDetailsPage.qml:121
+#: qml-sfos/pages/GroupDetailsPage.qml:127
 msgid "Notes"
 msgstr ""
 
@@ -37,16 +80,158 @@ msgstr ""
 msgid "No notes"
 msgstr ""
 
+#: qml/components/SaveFailureDialog.qml:10
+msgid "Could Not Save Entry"
+msgstr ""
+
+#: qml/components/SaveFailureDialog.qml:12 qml-sfos/pages/EditEntryPage.qml:306
+msgid ""
+"The database file changed on disk. Close and reopen the database, then edit "
+"again."
+msgstr ""
+
+#: qml/components/SaveFailureDialog.qml:16 qml/Main.qml:313
+msgid "OK"
+msgstr ""
+
+#: qml/components/EntryEditFields.qml:32 qml/pages/SingleEntry.qml:690
+#: qml-sfos/pages/EntryDetailsPage.qml:393
+msgid "Other Fields"
+msgstr ""
+
+#: qml/components/EntryEditFields.qml:63
+#: qml/components/DeleteEntryAction.qml:14
+#: qml/components/DeleteEntryAction.qml:62 qml/pages/EditUrlsPage.qml:96
+#: qml/pages/EditAttachmentsPage.qml:107 qml/pages/EditEntryPage.qml:278
+#: qml/pages/EditGroupPage.qml:81 qml/pages/GroupInfoPage.qml:117
+#: qml/pages/SingleEntry.qml:390 qml-sfos/pages/DatabaseListPage.qml:141
+#: qml-sfos/pages/EditAttachmentsPage.qml:87 qml-sfos/pages/EditUrlsPage.qml:71
+#: qml-sfos/pages/DeleteEntryDialog.qml:22
+#: qml-sfos/pages/DeleteEntryDialog.qml:49
+#: qml-sfos/pages/EntryDetailsPage.qml:275
+#: qml-sfos/pages/GroupDetailsPage.qml:54
+msgid "Delete"
+msgstr ""
+
+#: qml/components/EntryEditFields.qml:87
+msgid "Custom Field %1"
+msgstr ""
+
+#: qml/components/EntryEditFields.qml:99 qml-sfos/pages/EditEntryPage.qml:512
+msgid "Protected"
+msgstr ""
+
+#: qml/components/EntryEditFields.qml:116 qml-sfos/pages/EditEntryPage.qml:470
+#: qml-sfos/pages/EditEntryPage.qml:471
+msgid "Field Name"
+msgstr ""
+
+#: qml/components/EntryEditFields.qml:136 qml-sfos/pages/EditEntryPage.qml:490
+#: qml-sfos/pages/EditEntryPage.qml:491 qml-sfos/pages/EditEntryPage.qml:502
+#: qml-sfos/pages/EditEntryPage.qml:503
+msgid "Field Value"
+msgstr ""
+
+#: qml/components/EntryEditExtras.qml:19 qml/pages/EditUrlsPage.qml:25
+#: qml/Main.qml:337 qml-sfos/components/EntryEditRows.qml:37
+#: qml-sfos/pages/EditUrlsPage.qml:33 qml-sfos/pages/StagedEditPage.qml:21
+msgid "URLs"
+msgstr ""
+
+#: qml/components/EntryEditExtras.qml:23 qml/pages/EditUrlsPage.qml:84
+#: qml-sfos/components/EntryEditRows.qml:17 qml-sfos/pages/EditUrlsPage.qml:105
+msgid "No URLs"
+msgstr ""
+
+#: qml/components/EntryEditExtras.qml:28
+#: qml-sfos/components/EntryEditRows.qml:22
+msgid "%1 and %2 more"
+msgstr ""
+
+#: qml/components/EntryEditExtras.qml:48 qml/pages/EditOtpPage.qml:79
+#: qml/Main.qml:340 qml-sfos/components/EntryEditRows.qml:44
+#: qml-sfos/pages/EditOtpPage.qml:94 qml-sfos/pages/StagedEditPage.qml:24
+msgid "Two-Factor Code"
+msgstr ""
+
+#: qml/components/EntryEditExtras.qml:55
+#: qml-sfos/components/EntryEditRows.qml:27
+msgid "Not set up"
+msgstr ""
+
+#: qml/components/EntryEditExtras.qml:58
+#: qml-sfos/components/EntryEditRows.qml:30
+msgid "The saved code settings cannot be read"
+msgstr ""
+
+#: qml/components/EntryEditExtras.qml:81 qml/pages/EditAttachmentsPage.qml:46
+#: qml/pages/SingleEntry.qml:406 qml-sfos/components/EntryEditRows.qml:52
+#: qml-sfos/pages/EditAttachmentsPage.qml:67
+#: qml-sfos/pages/EntryDetailsPage.qml:411
+msgid "Attachments"
+msgstr ""
+
+#: qml/components/EntryEditExtras.qml:83
+#: qml-sfos/components/EntryEditRows.qml:54
+#: qml-sfos/pages/EditAttachmentsPage.qml:134
+msgid "No attachments"
+msgstr ""
+
+#: qml/components/EntryEditExtras.qml:83
+msgid "%1 attachment"
+msgid_plural "%1 attachments"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/components/EntryEditMain.qml:22 qml/Main.qml:332
+#: qml-sfos/pages/EditEntryPage.qml:363 qml-sfos/pages/EditEntryPage.qml:364
+#: qml-sfos/pages/StagedEditPage.qml:17
+msgid "Title"
+msgstr ""
+
+#: qml/components/EntryEditMain.qml:33 qml/pages/SingleEntry.qml:580
+#: qml/Main.qml:333 qml-sfos/pages/EditEntryPage.qml:374
+#: qml-sfos/pages/EditEntryPage.qml:375 qml-sfos/pages/StagedEditPage.qml:18
+#: qml-sfos/pages/EntryDetailsPage.qml:324
+msgid "Username"
+msgstr ""
+
+#: qml/components/EntryEditMain.qml:45 qml/pages/SingleEntry.qml:83
+#: qml/Main.qml:334 qml-sfos/pages/UnlockPage.qml:128
+#: qml-sfos/pages/SaveCodeDialog.qml:49 qml-sfos/pages/EditEntryPage.qml:386
+#: qml-sfos/pages/EditEntryPage.qml:387 qml-sfos/pages/StagedEditPage.qml:19
+#: qml-sfos/pages/EntryDetailsPage.qml:47
+msgid "Password"
+msgstr ""
+
+#: qml/components/EntryEditMain.qml:81
+#: qml-sfos/components/EntryEditExpiry.qml:32
+msgid "Expires"
+msgstr ""
+
+#: qml/components/EntryEditTags.qml:40 qml/pages/EntriesPage.qml:327
+#: qml/Main.qml:338 src/rx/virtual_hierarchy.rs:257
+#: qml-sfos/components/EntryEditTags.qml:20 qml-sfos/pages/ViewModePage.qml:21
+#: qml-sfos/pages/StagedEditPage.qml:22 qml-sfos/pages/EntriesPage.qml:38
+msgid "Tags"
+msgstr ""
+
+#: qml/components/EntryEditTags.qml:46 qml-sfos/components/EntryEditTags.qml:21
+msgid "Add Tag"
+msgstr ""
+
 #: qml/components/SaveCodeDialog.qml:10
 msgid "Enter your passcode to save the changes to %1."
 msgstr ""
 
 #: qml/components/SaveCodeDialog.qml:11 qml/pages/EditEntryPage.qml:251
-#: qml-sfos/pages/SaveCodeDialog.qml:9 qml-sfos/pages/EditEntryPage.qml:321
+#: qml/pages/EditGroupPage.qml:73 qml/pages/EditGroupPage.qml:124
+#: qml-sfos/pages/SaveCodeDialog.qml:9 qml-sfos/pages/EditEntryPage.qml:338
+#: qml-sfos/pages/EditGroupPage.qml:52 qml-sfos/pages/EditGroupPage.qml:84
 msgid "Save"
 msgstr ""
 
-#: qml/components/SaveCodeDialog.qml:15
+#: qml/components/SaveCodeDialog.qml:15 qml/pages/EditGroupPage.qml:122
 msgid "Unlock to Save"
 msgstr ""
 
@@ -66,253 +251,104 @@ msgid_plural "Incorrect passcode. %1 tries left."
 msgstr[0] ""
 msgstr[1] ""
 
-#: qml/components/SaveCodeDialog.qml:55 qml/components/EditUrlDialog.qml:40
-#: qml/components/DeleteEntryAction.qml:55 qml/pages/AttachmentPage.qml:152
-#: qml/pages/EntriesPage.qml:344 qml-sfos/pages/EditEntryPage.qml:322
-#: qml-sfos/pages/DeleteEntryDialog.qml:42
-msgid "Cancel"
+#: qml/components/DeleteEntryAction.qml:12
+msgid "Unlock to Delete"
 msgstr ""
 
-#: qml/components/SaveFailureDialog.qml:10
-msgid "Could Not Save Entry"
+#: qml/components/DeleteEntryAction.qml:13
+msgid "Enter your passcode to delete %1."
 msgstr ""
 
-#: qml/components/SaveFailureDialog.qml:12 qml-sfos/pages/EditEntryPage.qml:303
+#: qml/components/DeleteEntryAction.qml:15
+msgid "Could Not Delete Group"
+msgstr ""
+
+#: qml/components/DeleteEntryAction.qml:15
+msgid "Could Not Delete Entry"
+msgstr ""
+
+#: qml/components/DeleteEntryAction.qml:52
+#: qml-sfos/pages/DeleteEntryDialog.qml:48
+msgid "Delete Group?"
+msgstr ""
+
+#: qml/components/DeleteEntryAction.qml:52
+#: qml-sfos/pages/DeleteEntryDialog.qml:48
+msgid "Delete Entry?"
+msgstr ""
+
+#: qml/components/DeleteEntryAction.qml:55
+#: qml-sfos/pages/DeleteEntryDialog.qml:60
 msgid ""
-"The database file changed on disk. Close and reopen the database, then edit "
-"again."
+"%1 and everything in it will be deleted permanently. This cannot be undone."
 msgstr ""
 
-#: qml/components/SaveFailureDialog.qml:16 qml/Main.qml:299
-msgid "OK"
+#: qml/components/DeleteEntryAction.qml:56
+#: qml-sfos/pages/DeleteEntryDialog.qml:61
+msgid "%1 and everything in it will be moved to the recycle bin."
 msgstr ""
 
-#: qml/components/SavingDialog.qml:21 qml-sfos/components/SavingOverlay.qml:31
-msgid "Saving..."
+#: qml/components/DeleteEntryAction.qml:58
+#: qml-sfos/pages/DeleteEntryDialog.qml:63
+msgid "%1 will be deleted permanently. This cannot be undone."
 msgstr ""
 
-#: qml/components/SavingDialog.qml:29 qml-sfos/components/SavingOverlay.qml:39
-msgid "Do not close the app."
+#: qml/components/DeleteEntryAction.qml:59
+#: qml-sfos/pages/DeleteEntryDialog.qml:64
+msgid "%1 will be moved to the recycle bin."
 msgstr ""
 
-#: qml/components/EntryItem.qml:68 qml-sfos/components/EntryListItem.qml:163
+#: qml/components/EntryItem.qml:68 qml-sfos/components/EntryListItem.qml:174
 msgid "Copy Username"
 msgstr ""
 
-#: qml/components/EntryItem.qml:76 qml-sfos/components/EntryListItem.qml:168
+#: qml/components/EntryItem.qml:76 qml-sfos/components/EntryListItem.qml:179
 msgid "Copy Password"
 msgstr ""
 
-#: qml/components/EntryItem.qml:85 qml-sfos/components/EntryListItem.qml:173
+#: qml/components/EntryItem.qml:85 qml-sfos/components/EntryListItem.qml:184
 msgid "Open URL"
 msgstr ""
 
-#: qml/components/EntryItem.qml:92 qml-sfos/components/EntryListItem.qml:178
+#: qml/components/EntryItem.qml:92 qml-sfos/components/EntryListItem.qml:189
 msgid "Copy 2FA Code"
 msgstr ""
 
 #: qml/components/EntryItem.qml:104
+msgid "Group Info"
+msgstr ""
+
+#: qml/components/EntryItem.qml:110
 msgid "View Entry"
 msgstr ""
 
-#: qml/components/EntryItem.qml:126 qml-sfos/components/EntryListItem.qml:150
+#: qml/components/EntryItem.qml:132 qml-sfos/components/EntryListItem.qml:161
 msgid "Tap to copy 2FA code"
 msgstr ""
 
-#: qml/components/EditIconRow.qml:13 qml/pages/EditIconPage.qml:35
-#: qml/Main.qml:326 qml-sfos/pages/StagedEditPage.qml:23
-#: qml-sfos/pages/EditEntryPage.qml:337 qml-sfos/pages/EditIconPage.qml:83
-msgid "Icon"
-msgstr ""
-
-#: qml/components/EditIconRow.qml:14 qml-sfos/pages/EditEntryPage.qml:338
-msgid "Choose a built-in icon or import an image"
-msgstr ""
-
-#: qml/components/EditUrlDialog.qml:12 qml/pages/EditUrlsPage.qml:39
-#: qml-sfos/pages/EditUrlDialog.qml:24 qml-sfos/pages/EditUrlsPage.qml:49
-msgid "Add URL"
-msgstr ""
-
-#: qml/components/EditUrlDialog.qml:12 qml-sfos/pages/EditUrlDialog.qml:24
-msgid "Edit URL"
-msgstr ""
-
-#: qml/components/EditUrlDialog.qml:33 qml/pages/EditUrlsPage.qml:45
-#: qml-sfos/pages/EditUrlDialog.qml:25
-msgid "Done"
-msgstr ""
-
-#: qml/components/EntryEditExtras.qml:19 qml/pages/EditUrlsPage.qml:25
-#: qml/Main.qml:322 qml-sfos/components/EntryEditRows.qml:37
-#: qml-sfos/pages/StagedEditPage.qml:19 qml-sfos/pages/EditUrlsPage.qml:33
-msgid "URLs"
-msgstr ""
-
-#: qml/components/EntryEditExtras.qml:23 qml/pages/EditUrlsPage.qml:84
-#: qml-sfos/components/EntryEditRows.qml:17 qml-sfos/pages/EditUrlsPage.qml:105
-msgid "No URLs"
-msgstr ""
-
-#: qml/components/EntryEditExtras.qml:28
-#: qml-sfos/components/EntryEditRows.qml:22
-msgid "%1 and %2 more"
-msgstr ""
-
-#: qml/components/EntryEditExtras.qml:48 qml/pages/EditOtpPage.qml:79
-#: qml/Main.qml:325 qml-sfos/components/EntryEditRows.qml:44
-#: qml-sfos/pages/StagedEditPage.qml:22 qml-sfos/pages/EditOtpPage.qml:94
-msgid "Two-Factor Code"
-msgstr ""
-
-#: qml/components/EntryEditExtras.qml:55
-#: qml-sfos/components/EntryEditRows.qml:27
-msgid "Not set up"
-msgstr ""
-
-#: qml/components/EntryEditExtras.qml:58
-#: qml-sfos/components/EntryEditRows.qml:30
-msgid "The saved code settings cannot be read"
-msgstr ""
-
-#: qml/components/EntryEditExtras.qml:81 qml/pages/SingleEntry.qml:388
-#: qml/pages/EditAttachmentsPage.qml:46
-#: qml-sfos/components/EntryEditRows.qml:52
-#: qml-sfos/pages/EntryDetailsPage.qml:411
-#: qml-sfos/pages/EditAttachmentsPage.qml:67
-msgid "Attachments"
-msgstr ""
-
-#: qml/components/EntryEditExtras.qml:83
-#: qml-sfos/components/EntryEditRows.qml:54
-#: qml-sfos/pages/EditAttachmentsPage.qml:134
-msgid "No attachments"
-msgstr ""
-
-#: qml/components/EntryEditExtras.qml:83
-msgid "%1 attachment"
-msgid_plural "%1 attachments"
-msgstr[0] ""
-msgstr[1] ""
-
-#: qml/components/EntryEditMain.qml:22 qml/Main.qml:317
-#: qml-sfos/pages/StagedEditPage.qml:15 qml-sfos/pages/EditEntryPage.qml:346
-#: qml-sfos/pages/EditEntryPage.qml:347
-msgid "Title"
-msgstr ""
-
-#: qml/components/EntryEditMain.qml:33 qml/pages/SingleEntry.qml:562
-#: qml/Main.qml:318 qml-sfos/pages/StagedEditPage.qml:16
-#: qml-sfos/pages/EntryDetailsPage.qml:324 qml-sfos/pages/EditEntryPage.qml:357
-#: qml-sfos/pages/EditEntryPage.qml:358
-msgid "Username"
-msgstr ""
-
-#: qml/components/EntryEditMain.qml:45 qml/pages/SingleEntry.qml:83
-#: qml/Main.qml:319 qml-sfos/pages/SaveCodeDialog.qml:49
-#: qml-sfos/pages/StagedEditPage.qml:17 qml-sfos/pages/UnlockPage.qml:128
-#: qml-sfos/pages/EntryDetailsPage.qml:47 qml-sfos/pages/EditEntryPage.qml:369
-#: qml-sfos/pages/EditEntryPage.qml:370
-msgid "Password"
-msgstr ""
-
-#: qml/components/EntryEditMain.qml:80
-#: qml-sfos/components/EntryEditExpiry.qml:32
-msgid "Expires"
-msgstr ""
-
-#: qml/components/EntryEditFields.qml:32 qml/pages/SingleEntry.qml:672
-#: qml-sfos/pages/EntryDetailsPage.qml:393
-msgid "Other Fields"
-msgstr ""
-
-#: qml/components/EntryEditFields.qml:63
-#: qml/components/DeleteEntryAction.qml:12
-#: qml/components/DeleteEntryAction.qml:46 qml/pages/EditEntryPage.qml:266
-#: qml/pages/EditAttachmentsPage.qml:107 qml/pages/EditUrlsPage.qml:96
-#: qml-sfos/pages/DatabaseListPage.qml:141
-#: qml-sfos/pages/EntryDetailsPage.qml:275
-#: qml-sfos/pages/EditAttachmentsPage.qml:87 qml-sfos/pages/EditUrlsPage.qml:71
-#: qml-sfos/pages/DeleteEntryDialog.qml:21
-#: qml-sfos/pages/DeleteEntryDialog.qml:41
-msgid "Delete"
-msgstr ""
-
-#: qml/components/EntryEditFields.qml:87
-msgid "Custom Field %1"
-msgstr ""
-
-#: qml/components/EntryEditFields.qml:99 qml-sfos/pages/EditEntryPage.qml:495
-msgid "Protected"
-msgstr ""
-
-#: qml/components/EntryEditFields.qml:116 qml-sfos/pages/EditEntryPage.qml:453
-#: qml-sfos/pages/EditEntryPage.qml:454
-msgid "Field Name"
-msgstr ""
-
-#: qml/components/EntryEditFields.qml:136 qml-sfos/pages/EditEntryPage.qml:473
-#: qml-sfos/pages/EditEntryPage.qml:474 qml-sfos/pages/EditEntryPage.qml:485
-#: qml-sfos/pages/EditEntryPage.qml:486
-msgid "Field Value"
-msgstr ""
-
-#: qml/components/EntryEditTags.qml:22 qml/pages/EntriesPage.qml:295
-#: qml/Main.qml:323 src/rx/virtual_hierarchy.rs:257
-#: qml-sfos/components/EntryEditTags.qml:20
-#: qml-sfos/pages/StagedEditPage.qml:20 qml-sfos/pages/ViewModePage.qml:21
-#: qml-sfos/pages/EntriesPage.qml:36
-msgid "Tags"
-msgstr ""
-
-#: qml/components/EntryEditTags.qml:28 qml-sfos/components/EntryEditTags.qml:21
-msgid "Add Tag"
-msgstr ""
-
-#: qml/components/DeleteEntryAction.qml:10
-msgid "Unlock to Delete"
-msgstr ""
-
-#: qml/components/DeleteEntryAction.qml:11
-msgid "Enter your passcode to delete %1."
-msgstr ""
-
-#: qml/components/DeleteEntryAction.qml:13
-msgid "Could Not Delete Entry"
-msgstr ""
-
-#: qml/components/DeleteEntryAction.qml:40
-#: qml-sfos/pages/DeleteEntryDialog.qml:40
-msgid "Delete Entry?"
-msgstr ""
-
-#: qml/components/DeleteEntryAction.qml:42
-#: qml-sfos/pages/DeleteEntryDialog.qml:51
-msgid "%1 will be deleted permanently. This cannot be undone."
-msgstr ""
-
-#: qml/components/DeleteEntryAction.qml:43
-#: qml-sfos/pages/DeleteEntryDialog.qml:52
-msgid "%1 will be moved to the recycle bin."
-msgstr ""
-
-#: qml/components/RestoreEntryAction.qml:10
+#: qml/components/RestoreEntryAction.qml:11
 msgid "Unlock to Restore"
 msgstr ""
 
-#: qml/components/RestoreEntryAction.qml:11
+#: qml/components/RestoreEntryAction.qml:12
 msgid "Enter your passcode to restore %1."
 msgstr ""
 
-#: qml/components/RestoreEntryAction.qml:12 qml/pages/SingleEntry.qml:380
-#: qml/pages/EditAttachmentsPage.qml:107
+#: qml/components/RestoreEntryAction.qml:13
+#: qml/pages/EditAttachmentsPage.qml:107 qml/pages/GroupInfoPage.qml:107
+#: qml/pages/SingleEntry.qml:398 qml-sfos/pages/EditAttachmentsPage.qml:87
 #: qml-sfos/pages/EntryDetailsPage.qml:225
 #: qml-sfos/pages/EntryDetailsPage.qml:285
-#: qml-sfos/pages/EditAttachmentsPage.qml:87
+#: qml-sfos/pages/GroupDetailsPage.qml:23
+#: qml-sfos/pages/GroupDetailsPage.qml:66
 msgid "Restore"
 msgstr ""
 
-#: qml/components/RestoreEntryAction.qml:13
+#: qml/components/RestoreEntryAction.qml:14
+msgid "Could Not Restore Group"
+msgstr ""
+
+#: qml/components/RestoreEntryAction.qml:14
 msgid "Could Not Restore Entry"
 msgstr ""
 
@@ -321,15 +357,15 @@ msgid "Add Database"
 msgstr ""
 
 #: qml/pages/DBList.qml:77 qml/pages/OpenDBPage.qml:111
-#: qml/pages/UnlockPage.qml:46 qml/pages/EntriesPage.qml:220
-#: qml/pages/SettingsPage.qml:10 qml-sfos/pages/DatabaseListPage.qml:88
-#: qml-sfos/pages/EntriesPage.qml:232 qml-sfos/pages/SettingsPage.qml:26
+#: qml/pages/UnlockPage.qml:46 qml/pages/SettingsPage.qml:10
+#: qml/pages/EntriesPage.qml:252 qml-sfos/pages/SettingsPage.qml:26
+#: qml-sfos/pages/DatabaseListPage.qml:88 qml-sfos/pages/EntriesPage.qml:253
 msgid "Settings"
 msgstr ""
 
 #: qml/pages/DBList.qml:84 qml/pages/OpenDBPage.qml:118
 #: qml/pages/AboutPage.qml:12 qml/pages/UnlockPage.qml:53
-#: qml/pages/EntriesPage.qml:229 qml-sfos/pages/AboutPage.qml:35
+#: qml/pages/EntriesPage.qml:261 qml-sfos/pages/AboutPage.qml:35
 #: qml-sfos/pages/SettingsPage.qml:72
 msgid "About"
 msgstr ""
@@ -397,10 +433,11 @@ msgid "Select Key File"
 msgstr ""
 
 #: qml/pages/OpenDBPage.qml:98 qml/pages/EditNotesPage.qml:15
-#: qml/pages/EntriesPage.qml:175 qml/pages/SingleEntry.qml:361
-#: qml/pages/EditEntryPage.qml:241 qml/pages/EditOtpPage.qml:84
-#: qml/pages/EditIconPage.qml:40 qml/pages/EditAttachmentsPage.qml:51
-#: qml/pages/EditUrlsPage.qml:30
+#: qml/pages/EditUrlsPage.qml:30 qml/pages/EditAttachmentsPage.qml:51
+#: qml/pages/EditOtpPage.qml:84 qml/pages/EditIconPage.qml:40
+#: qml/pages/EditEntryPage.qml:241 qml/pages/EditGroupPage.qml:63
+#: qml/pages/EntriesPage.qml:216 qml/pages/GroupInfoPage.qml:72
+#: qml/pages/MoveToGroupPage.qml:32 qml/pages/SingleEntry.qml:371
 msgid "Back"
 msgstr ""
 
@@ -436,8 +473,8 @@ msgstr ""
 msgid "Entry Attachments"
 msgstr ""
 
-#: qml/pages/AttachmentPage.qml:86 qml/pages/EntriesPage.qml:163
-#: qml/pages/NotePage.qml:26 qml/pages/ViewAttachment.qml:35
+#: qml/pages/AttachmentPage.qml:86 qml/pages/NotePage.qml:26
+#: qml/pages/ViewAttachment.qml:35 qml/pages/EntriesPage.qml:204
 msgid "Close"
 msgstr ""
 
@@ -538,198 +575,12 @@ msgstr ""
 msgid "Database Not Opening?"
 msgstr ""
 
-#: qml/pages/EntriesPage.qml:98
-msgid "Cancel Search"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:119 qml-sfos/pages/EntriesPage.qml:199
-msgid "Search all entries"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:119 qml-sfos/pages/EntriesPage.qml:199
-msgid "Search all entries under this group"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:120 qml-sfos/pages/EntriesPage.qml:200
-msgid "Search entries in this group"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:151
-msgid "Lock"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:187 qml/pages/EditEntryPage.qml:236
-#: qml-sfos/pages/EditEntryPage.qml:320 qml-sfos/pages/EntriesPage.qml:236
-msgid "New Entry"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:197
-msgid "View Mode"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:207
-msgid "Search"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:241 qml-sfos/pages/EntriesPage.qml:223
-msgid "Lock Database"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:251 qml-sfos/pages/UnlockPage.qml:88
-#: qml-sfos/pages/EntriesPage.qml:228
-msgid "Close Database"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:271
-msgid "Change View"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:277 qml-sfos/pages/ViewModePage.qml:18
-#: qml-sfos/pages/EntriesPage.qml:38
-msgid "All Entries"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:279 qml-sfos/pages/ViewModePage.qml:18
-msgid "All groups and entries."
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:283 src/rx/virtual_hierarchy.rs:89
-#: qml-sfos/pages/ViewModePage.qml:19 qml-sfos/pages/EntriesPage.qml:34
-msgid "Special Categories"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:285 qml-sfos/pages/ViewModePage.qml:19
-msgid "Entries grouped by template."
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:289 qml-sfos/pages/ViewModePage.qml:20
-#: qml-sfos/pages/EntriesPage.qml:35
-msgid "2FA Codes"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:291 qml-sfos/pages/ViewModePage.qml:20
-msgid "Entries with 2FA codes."
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:297 qml-sfos/pages/ViewModePage.qml:21
-msgid "Entries grouped by tag."
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:301 qml-sfos/pages/ViewModePage.qml:22
-#: qml-sfos/pages/EntriesPage.qml:37
-msgid "Saved Searches"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:303 qml-sfos/pages/ViewModePage.qml:22
-msgid "Entries matching search queries."
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:315
-msgid "Select View"
-msgstr ""
-
-#: qml/pages/EntriesPage.qml:334
-msgid "Select"
-msgstr ""
-
 #: qml/pages/NotePage.qml:21
 msgid "Entry Notes"
 msgstr ""
 
-#: qml/pages/SingleEntry.qml:88
-msgid "%1 bits"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:90
-msgid "Password (Entropy: %1)"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:95 qml/Main.qml:160
-#: qml-sfos/harbour-keepassrx.qml:289
-msgid "%1 copied to clipboard (30 secs)"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:344
-msgctxt "Page header for single entry"
-msgid "Untitled Entry"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:373 qml-sfos/pages/EntryDetailsPage.qml:293
-msgid "Edit"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:466
-msgid "Tap to hide"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:466 qml/pages/SingleEntry.qml:567
-#: qml/pages/SingleEntry.qml:611 qml/pages/SingleEntry.qml:682
-msgid "Tap to reveal"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:523
-msgid "Tap reveal to view notes"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:552 qml-sfos/pages/EntryDetailsPage.qml:318
-#: qml-sfos/pages/EditEntryPage.qml:327
-msgid "Main"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:566 qml/pages/SingleEntry.qml:589
-#: qml/pages/SingleEntry.qml:610 qml/pages/SingleEntry.qml:681
-msgid "Loading…"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:607 qml/Main.qml:320
-#: qml-sfos/pages/StagedEditPage.qml:18 qml-sfos/pages/EntryDetailsPage.qml:344
-#: qml-sfos/pages/EditUrlDialog.qml:32
-msgid "URL"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:627
-msgid "TOTP (Valid for %1)"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:628 qml/pages/SingleEntry.qml:632
-#: qml-sfos/pages/EntryDetailsPage.qml:356
-msgid "TOTP"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:654 qml-sfos/pages/EntryDetailsPage.qml:378
-msgid "Additional URLs"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:660 src/rx/rx_url_rows.rs:79
-#: qml-sfos/pages/EntryDetailsPage.qml:386
-msgid "URL %1"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:661 qml-sfos/pages/EntryDetailsPage.qml:387
-msgid "Hidden"
-msgstr ""
-
-#: qml/pages/SingleEntry.qml:708 qml/Main.qml:503
-msgid "KeePassRX: Clipboard cleared."
-msgstr ""
-
 #: qml/pages/ViewAttachment.qml:30
 msgid "Attachment"
-msgstr ""
-
-#: qml/pages/EditEntryPage.qml:236 qml-sfos/pages/EditEntryPage.qml:320
-msgid "Edit Entry"
-msgstr ""
-
-#: qml/pages/EditEntryPage.qml:258 qml-sfos/pages/EditEntryPage.qml:505
-msgid "Add Field"
-msgstr ""
-
-#: qml/pages/EditEntryPage.qml:348 qml/pages/EditEntryPage.qml:434
-#: qml-sfos/pages/EntryDetailsPage.qml:61
-#: qml-sfos/pages/EntryDetailsPage.qml:279
-#: qml-sfos/pages/EntryDetailsPage.qml:307 qml-sfos/pages/EditEntryPage.qml:186
-msgid "Untitled Entry"
 msgstr ""
 
 #: qml/pages/SettingsPage.qml:34
@@ -782,6 +633,48 @@ msgstr ""
 msgid ""
 "Wipe freed memory and guard against memory bugs. Images may load a little "
 "slower. Takes effect after a restart."
+msgstr ""
+
+#: qml/pages/EditUrlsPage.qml:45
+msgid "Reorder"
+msgstr ""
+
+#: qml/pages/EditUrlsPage.qml:84 qml-sfos/pages/EditUrlsPage.qml:43
+msgid "The first entry is the primary URL."
+msgstr ""
+
+#: qml/pages/EditAttachmentsPage.qml:16
+#: qml-sfos/pages/EditAttachmentsPage.qml:18
+msgid "%1 KiB"
+msgstr ""
+
+#: qml/pages/EditAttachmentsPage.qml:18
+#: qml-sfos/pages/EditAttachmentsPage.qml:20
+msgid "%1 MiB"
+msgstr ""
+
+#: qml/pages/EditAttachmentsPage.qml:60 qml/pages/EditAttachmentsPage.qml:143
+#: qml-sfos/pages/EditAttachmentsPage.qml:49
+#: qml-sfos/pages/EditAttachmentsPage.qml:73
+msgid "Add Attachment"
+msgstr ""
+
+#: qml/pages/EditAttachmentsPage.qml:94
+msgid "No attachments. Add a file with the + button."
+msgstr ""
+
+#: qml/pages/EditAttachmentsPage.qml:95
+msgid ""
+"Swipe an attachment to delete it. Nothing changes until the entry is saved."
+msgstr ""
+
+#: qml/pages/EditAttachmentsPage.qml:123
+#: qml-sfos/pages/EditAttachmentsPage.qml:124
+msgid "Deleted when you save"
+msgstr ""
+
+#: qml/pages/EditAttachmentsPage.qml:126
+msgid "New · %1"
 msgstr ""
 
 #: qml/pages/EditOtpPage.qml:93 qml-sfos/pages/EditOtpPage.qml:79
@@ -871,46 +764,250 @@ msgstr ""
 msgid "Built-in Icons"
 msgstr ""
 
-#: qml/pages/EditAttachmentsPage.qml:16
-#: qml-sfos/pages/EditAttachmentsPage.qml:18
-msgid "%1 KiB"
+#: qml/pages/EditEntryPage.qml:236 qml/pages/EntriesPage.qml:160
+#: qml-sfos/pages/EditEntryPage.qml:337 qml-sfos/pages/EntriesPage.qml:266
+msgid "New Entry"
 msgstr ""
 
-#: qml/pages/EditAttachmentsPage.qml:18
-#: qml-sfos/pages/EditAttachmentsPage.qml:20
-msgid "%1 MiB"
+#: qml/pages/EditEntryPage.qml:236 qml-sfos/pages/EditEntryPage.qml:337
+msgid "Edit Entry"
 msgstr ""
 
-#: qml/pages/EditAttachmentsPage.qml:60 qml/pages/EditAttachmentsPage.qml:143
-#: qml-sfos/pages/EditAttachmentsPage.qml:49
-#: qml-sfos/pages/EditAttachmentsPage.qml:73
-msgid "Add Attachment"
+#: qml/pages/EditEntryPage.qml:258 qml-sfos/pages/EditEntryPage.qml:522
+msgid "Add Field"
 msgstr ""
 
-#: qml/pages/EditAttachmentsPage.qml:94
-msgid "No attachments. Add a file with the + button."
+#: qml/pages/EditEntryPage.qml:265 qml/pages/GroupInfoPage.qml:94
+#: qml/pages/MoveToGroupPage.qml:47 qml-sfos/pages/EditEntryPage.qml:322
+#: qml-sfos/pages/GroupDetailsPage.qml:75 qml-sfos/pages/MoveToGroupPage.qml:22
+msgid "Move"
 msgstr ""
 
-#: qml/pages/EditAttachmentsPage.qml:95
-msgid ""
-"Swipe an attachment to delete it. Nothing changes until the entry is saved."
+#: qml/pages/EditEntryPage.qml:360 qml/pages/EditEntryPage.qml:446
+#: qml-sfos/pages/EditEntryPage.qml:186 qml-sfos/pages/EditEntryPage.qml:326
+#: qml-sfos/pages/EntryDetailsPage.qml:61
+#: qml-sfos/pages/EntryDetailsPage.qml:279
+#: qml-sfos/pages/EntryDetailsPage.qml:307
+msgid "Untitled Entry"
 msgstr ""
 
-#: qml/pages/EditAttachmentsPage.qml:123
-#: qml-sfos/pages/EditAttachmentsPage.qml:124
-msgid "Deleted when you save"
+#: qml/pages/EditGroupPage.qml:58 qml/pages/EntriesPage.qml:167
+#: qml-sfos/pages/EditGroupPage.qml:83 qml-sfos/pages/EntriesPage.qml:257
+msgid "New Group"
 msgstr ""
 
-#: qml/pages/EditAttachmentsPage.qml:126
-msgid "New · %1"
+#: qml/pages/EditGroupPage.qml:58 qml-sfos/pages/EditGroupPage.qml:83
+msgid "Edit Group"
 msgstr ""
 
-#: qml/pages/EditUrlsPage.qml:45
-msgid "Reorder"
+#: qml/pages/EditGroupPage.qml:123
+msgid "Enter your passcode to save %1."
 msgstr ""
 
-#: qml/pages/EditUrlsPage.qml:84 qml-sfos/pages/EditUrlsPage.qml:43
-msgid "The first entry is the primary URL."
+#: qml/pages/EditGroupPage.qml:125
+msgid "Could Not Save Group"
+msgstr ""
+
+#: qml/pages/EditGroupPage.qml:164 qml/pages/GroupInfoPage.qml:149
+#: qml-sfos/pages/EditGroupPage.qml:100 qml-sfos/pages/EditGroupPage.qml:101
+#: qml-sfos/pages/GroupDetailsPage.qml:115
+msgid "Name"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:103
+msgid "Cancel Search"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:124 qml-sfos/pages/EntriesPage.qml:220
+msgid "Search all entries"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:124 qml-sfos/pages/EntriesPage.qml:220
+msgid "Search all entries under this group"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:125 qml-sfos/pages/EntriesPage.qml:221
+msgid "Search entries in this group"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:192
+msgid "Lock"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:229
+msgid "View Mode"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:239
+msgid "Search"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:273 qml-sfos/pages/EntriesPage.qml:244
+msgid "Lock Database"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:283 qml-sfos/pages/UnlockPage.qml:88
+#: qml-sfos/pages/EntriesPage.qml:249
+msgid "Close Database"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:303
+msgid "Change View"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:309 qml-sfos/pages/ViewModePage.qml:18
+#: qml-sfos/pages/EntriesPage.qml:40
+msgid "All Entries"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:311 qml-sfos/pages/ViewModePage.qml:18
+msgid "All groups and entries."
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:315 src/rx/virtual_hierarchy.rs:89
+#: qml-sfos/pages/ViewModePage.qml:19 qml-sfos/pages/EntriesPage.qml:36
+msgid "Special Categories"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:317 qml-sfos/pages/ViewModePage.qml:19
+msgid "Entries grouped by template."
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:321 qml-sfos/pages/ViewModePage.qml:20
+#: qml-sfos/pages/EntriesPage.qml:37
+msgid "2FA Codes"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:323 qml-sfos/pages/ViewModePage.qml:20
+msgid "Entries with 2FA codes."
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:329 qml-sfos/pages/ViewModePage.qml:21
+msgid "Entries grouped by tag."
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:333 qml-sfos/pages/ViewModePage.qml:22
+#: qml-sfos/pages/EntriesPage.qml:39
+msgid "Saved Searches"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:335 qml-sfos/pages/ViewModePage.qml:22
+msgid "Entries matching search queries."
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:347
+msgid "Select View"
+msgstr ""
+
+#: qml/pages/EntriesPage.qml:366
+msgid "Select"
+msgstr ""
+
+#: qml/pages/GroupInfoPage.qml:16
+msgid "%1 copied to clipboard"
+msgstr ""
+
+#: qml/pages/GroupInfoPage.qml:63 qml-sfos/pages/GroupDetailsPage.qml:102
+msgid "Group"
+msgstr ""
+
+#: qml/pages/GroupInfoPage.qml:81 qml/pages/SingleEntry.qml:383
+#: qml-sfos/pages/EntryDetailsPage.qml:293
+#: qml-sfos/pages/GroupDetailsPage.qml:86
+msgid "Edit"
+msgstr ""
+
+#: qml/pages/GroupInfoPage.qml:146 qml/pages/SingleEntry.qml:570
+#: qml-sfos/pages/EditEntryPage.qml:344 qml-sfos/pages/EntryDetailsPage.qml:318
+msgid "Main"
+msgstr ""
+
+#: qml/pages/MoveToGroupPage.qml:26 qml-sfos/pages/MoveToGroupPage.qml:66
+msgid "Move To"
+msgstr ""
+
+#: qml/pages/MoveToGroupPage.qml:45
+msgid "Unlock to Move"
+msgstr ""
+
+#: qml/pages/MoveToGroupPage.qml:46
+msgid "Enter your passcode to move %1."
+msgstr ""
+
+#: qml/pages/MoveToGroupPage.qml:48
+msgid "Could Not Move"
+msgstr ""
+
+#: qml/pages/MoveToGroupPage.qml:119
+msgid "Current group"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:88
+msgid "%1 bits"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:90
+msgid "Password (Entropy: %1)"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:95 qml/Main.qml:161
+#: qml-sfos/harbour-keepassrx.qml:290
+msgid "%1 copied to clipboard (30 secs)"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:354
+msgctxt "Page header for single entry"
+msgid "Untitled Entry"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:484
+msgid "Tap to hide"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:484 qml/pages/SingleEntry.qml:585
+#: qml/pages/SingleEntry.qml:629 qml/pages/SingleEntry.qml:700
+msgid "Tap to reveal"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:541
+msgid "Tap reveal to view notes"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:584 qml/pages/SingleEntry.qml:607
+#: qml/pages/SingleEntry.qml:628 qml/pages/SingleEntry.qml:699
+msgid "Loading…"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:625 qml/Main.qml:335
+#: qml-sfos/pages/EditUrlDialog.qml:32 qml-sfos/pages/StagedEditPage.qml:20
+#: qml-sfos/pages/EntryDetailsPage.qml:344
+msgid "URL"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:645
+msgid "TOTP (Valid for %1)"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:646 qml/pages/SingleEntry.qml:650
+#: qml-sfos/pages/EntryDetailsPage.qml:356
+msgid "TOTP"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:672 qml-sfos/pages/EntryDetailsPage.qml:378
+msgid "Additional URLs"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:678 src/rx/rx_url_rows.rs:79
+#: qml-sfos/pages/EntryDetailsPage.qml:386
+msgid "URL %1"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:679 qml-sfos/pages/EntryDetailsPage.qml:387
+msgid "Hidden"
+msgstr ""
+
+#: qml/pages/SingleEntry.qml:726 qml/Main.qml:544
+msgid "KeePassRX: Clipboard cleared."
 msgstr ""
 
 #: qml/Main.qml:103 qml-sfos/harbour-keepassrx.qml:213
@@ -918,85 +1015,115 @@ msgid ""
 "Another app changed the database while saving. Its version was kept as %1."
 msgstr ""
 
-#: qml/Main.qml:138 qml-sfos/harbour-keepassrx.qml:251
+#: qml/Main.qml:139 qml-sfos/harbour-keepassrx.qml:252
 msgid "The unsaved edit could not be applied or discarded: %1"
 msgstr ""
 
-#: qml/Main.qml:170
+#: qml/Main.qml:171
 msgctxt "The totp.validFor field has an s after it. e.g. 30s (seconds)"
 msgid "Token '%1' copied. Valid for %2"
 msgstr ""
 
-#: qml/Main.qml:295
+#: qml/Main.qml:309
 msgid "Passcode Disabled"
 msgstr ""
 
-#: qml/Main.qml:296
+#: qml/Main.qml:310
 msgid ""
 "The passcode was entered wrong too many times. Enter the full database "
 "password to open the database."
 msgstr ""
 
-#: qml/Main.qml:324 qml-sfos/pages/StagedEditPage.qml:21
+#: qml/Main.qml:339 qml-sfos/pages/StagedEditPage.qml:23
 msgid "Expiry"
 msgstr ""
 
-#: qml/Main.qml:329 qml-sfos/pages/StagedEditPage.qml:24
+#: qml/Main.qml:344 qml-sfos/pages/StagedEditPage.qml:26
 msgid "Attachment %1"
 msgstr ""
 
-#: qml/Main.qml:336 qml-sfos/pages/StagedEditPage.qml:29
+#: qml/Main.qml:351 qml-sfos/pages/StagedEditPage.qml:31
 msgid "Added"
 msgstr ""
 
-#: qml/Main.qml:337 qml-sfos/pages/StagedEditPage.qml:31
+#: qml/Main.qml:352 qml-sfos/pages/StagedEditPage.qml:33
 msgid "Modified"
 msgstr ""
 
-#: qml/Main.qml:338 qml-sfos/pages/StagedEditPage.qml:30
+#: qml/Main.qml:353 qml-sfos/pages/StagedEditPage.qml:32
 msgid "Deleted"
 msgstr ""
 
-#: qml/Main.qml:360 qml-sfos/pages/StagedEditPage.qml:54
+#: qml/Main.qml:359 qml-sfos/pages/StagedEditPage.qml:37
 msgid "Keep Unsaved Changes?"
 msgstr ""
 
-#: qml/Main.qml:360 qml-sfos/pages/StagedEditPage.qml:54
+#: qml/Main.qml:362 qml-sfos/pages/StagedEditPage.qml:40
+msgid "Apply Unsaved Delete?"
+msgstr ""
+
+#: qml/Main.qml:363 qml-sfos/pages/StagedEditPage.qml:41
+msgid "Apply Unsaved Restore?"
+msgstr ""
+
+#: qml/Main.qml:364 qml-sfos/pages/StagedEditPage.qml:42
 msgid "Apply Unsaved Changes?"
 msgstr ""
 
-#: qml/Main.qml:362 qml-sfos/pages/StagedEditPage.qml:63
+#: qml/Main.qml:370 qml-sfos/pages/StagedEditPage.qml:48
 msgid ""
 "Your unsaved changes could not be read: %1. Do you want to keep them and try "
 "again later, or discard them?"
 msgstr ""
 
-#: qml/Main.qml:363 qml-sfos/pages/StagedEditPage.qml:64
+#: qml/Main.qml:373 qml-sfos/pages/StagedEditPage.qml:51
 msgid ""
-"KeePassRX closed before your changes to %1 were saved. Do you want to apply "
-"them now?"
+"KeePassRX closed before %1 was moved to the recycle bin. Do you want to "
+"apply the delete, or discard it?"
 msgstr ""
 
-#: qml/Main.qml:384 qml-sfos/pages/StagedEditPage.qml:87
+#: qml/Main.qml:374 qml-sfos/pages/StagedEditPage.qml:52
+msgid ""
+"KeePassRX closed before %1 was deleted permanently. Do you want to apply the "
+"delete, or discard it? Applying cannot be undone."
+msgstr ""
+
+#: qml/Main.qml:375 qml-sfos/pages/StagedEditPage.qml:53
+msgid ""
+"KeePassRX closed before %1 was restored from the recycle bin. Do you want to "
+"apply the restore, or discard it?"
+msgstr ""
+
+#: qml/Main.qml:376 qml-sfos/pages/StagedEditPage.qml:54
+msgid ""
+"KeePassRX closed before your changes to %1 were saved. Do you want to apply "
+"them, or discard them?"
+msgstr ""
+
+#: qml/Main.qml:382 qml-sfos/pages/StagedEditPage.qml:60
 msgid ""
 "This entry was also changed somewhere else after your edit. Applying "
 "replaces those changes, and the replaced values stay in the entry history."
 msgstr ""
 
-#: qml/Main.qml:388 qml-sfos/pages/StagedEditPage.qml:93
+#: qml/Main.qml:383 qml-sfos/pages/StagedEditPage.qml:61
+msgid "This entry was also changed somewhere else."
+msgstr ""
+
+#: qml/Main.qml:429 qml-sfos/pages/StagedEditPage.qml:121
 msgid "Keep"
 msgstr ""
 
-#: qml/Main.qml:388 qml-sfos/pages/StagedEditPage.qml:93
+#: qml/Main.qml:429 qml-sfos/pages/StagedEditPage.qml:121
 msgid "Apply"
 msgstr ""
 
-#: qml/Main.qml:395 qml-sfos/pages/StagedEditPage.qml:100
+#: qml/Main.qml:436 qml-sfos/pages/StagedEditPage.qml:128
 msgid "Discard"
 msgstr ""
 
-#: qml/Main.qml:410 qml-sfos/pages/StagedEditPage.qml:116
-#: qml-sfos/pages/SavingPage.qml:53
+#: qml/Main.qml:451 qml-sfos/pages/SavingPage.qml:53
+#: qml-sfos/pages/StagedEditPage.qml:144
 msgid "Saving... Do not close the app."
 msgstr ""
 
@@ -1006,22 +1133,22 @@ msgid ""
 "using its action bar."
 msgstr ""
 
-#: src/gui/mod.rs:83
-msgctxt "A database imported via ContentHub"
-msgid "Imported"
-msgstr ""
-
-#: src/gui/mod.rs:84
-msgctxt "A database managed by external file sync"
-msgid "Synced"
-msgstr ""
-
 #: src/gui/edit_files.rs:58
 msgid "Files over 32 MiB cannot be added"
 msgstr ""
 
 #: src/gui/edit_files.rs:96
 msgid "This file is not an image the app can read"
+msgstr ""
+
+#: src/gui/mod.rs:84
+msgctxt "A database imported via ContentHub"
+msgid "Imported"
+msgstr ""
+
+#: src/gui/mod.rs:85
+msgctxt "A database managed by external file sync"
+msgid "Synced"
 msgstr ""
 
 #: src/rx/virtual_hierarchy.rs:97
@@ -1048,54 +1175,6 @@ msgctxt "Saved database searches"
 msgid "Saved Searches"
 msgstr ""
 
-#: src/rx/rx_gui_traits.rs:135
-msgctxt "Password strength"
-msgid "Poor"
-msgstr ""
-
-#: src/rx/rx_gui_traits.rs:137
-msgctxt "Password strength"
-msgid "Weak"
-msgstr ""
-
-#: src/rx/rx_gui_traits.rs:138
-msgctxt "Password strength"
-msgid "Good"
-msgstr ""
-
-#: src/rx/rx_gui_traits.rs:140
-msgctxt "Password strength"
-msgid "Excellent"
-msgstr ""
-
-#: src/rx/rx_edit.rs:224
-msgid "Field name is empty"
-msgstr ""
-
-#: src/rx/rx_edit.rs:226
-msgid "Field name {} is reserved"
-msgstr ""
-
-#: src/rx/rx_edit.rs:228
-msgid "Duplicate field name {}"
-msgstr ""
-
-#: src/rx/rx_edit.rs:233
-msgid "Field {} cannot be edited"
-msgstr ""
-
-#: src/rx/rx_edit.rs:240
-msgid "Field {} cannot be removed"
-msgstr ""
-
-#: src/rx/rx_edit.rs:242
-msgid "Field {} is removed twice"
-msgstr ""
-
-#: src/rx/rx_edit.rs:244
-msgid "Field {} is both removed and set"
-msgstr ""
-
 #: src/rx/rx_otp.rs:195
 msgid "Enter the setup key"
 msgstr ""
@@ -1116,6 +1195,26 @@ msgstr ""
 msgid "Primary URL"
 msgstr ""
 
+#: src/rx/rx_gui_traits.rs:135
+msgctxt "Password strength"
+msgid "Poor"
+msgstr ""
+
+#: src/rx/rx_gui_traits.rs:137
+msgctxt "Password strength"
+msgid "Weak"
+msgstr ""
+
+#: src/rx/rx_gui_traits.rs:138
+msgctxt "Password strength"
+msgid "Good"
+msgstr ""
+
+#: src/rx/rx_gui_traits.rs:140
+msgctxt "Password strength"
+msgid "Excellent"
+msgstr ""
+
 #: src/rx/rx_edit_values_extra.rs:85
 msgid "A picked file is no longer available, pick it again"
 msgstr ""
@@ -1132,6 +1231,38 @@ msgstr ""
 msgid "This is not a two-factor link the app can read"
 msgstr ""
 
+#: src/rx/rx_edit.rs:194
+msgid "Field name is empty"
+msgstr ""
+
+#: src/rx/rx_edit.rs:196
+msgid "Field name {} is reserved"
+msgstr ""
+
+#: src/rx/rx_edit.rs:198
+msgid "Duplicate field name {}"
+msgstr ""
+
+#: src/rx/rx_edit.rs:203
+msgid "Field {} cannot be edited"
+msgstr ""
+
+#: src/rx/rx_edit.rs:210
+msgid "Field {} cannot be removed"
+msgstr ""
+
+#: src/rx/rx_edit.rs:212
+msgid "Field {} is removed twice"
+msgstr ""
+
+#: src/rx/rx_edit.rs:214
+msgid "Field {} is both removed and set"
+msgstr ""
+
+#: src/rx/rx_edit_group.rs:57
+msgid "Group name is empty"
+msgstr ""
+
 #: qml-sfos/components/DetailField.qml:67
 msgid "Copy to Clipboard"
 msgstr ""
@@ -1144,8 +1275,12 @@ msgstr ""
 msgid "Show"
 msgstr ""
 
-#: qml-sfos/components/EntryListItem.qml:158
-msgid "View Details"
+#: qml-sfos/components/EntryEditExpiry.qml:40
+msgid "Expiry Date"
+msgstr ""
+
+#: qml-sfos/components/EntryEditExpiry.qml:48
+msgid "Expiry Time"
 msgstr ""
 
 #: qml-sfos/components/EntryEditRows.qml:55
@@ -1156,18 +1291,14 @@ msgstr ""
 msgid "An attachment needs attention"
 msgstr ""
 
-#: qml-sfos/components/EntryEditExpiry.qml:40
-msgid "Expiry Date"
-msgstr ""
-
-#: qml-sfos/components/EntryEditExpiry.qml:48
-msgid "Expiry Time"
-msgstr ""
-
 #: qml-sfos/components/EntryChange.qml:95
 msgid ""
 "The database file changed on disk. Close and reopen the database, then try "
 "again."
+msgstr ""
+
+#: qml-sfos/components/EntryListItem.qml:169
+msgid "View Details"
 msgstr ""
 
 #: qml-sfos/cover/CoverPage.qml:52
@@ -1192,66 +1323,17 @@ msgid ""
 "the GNU AGPL v3 license."
 msgstr ""
 
-#: qml-sfos/pages/DatabaseListPage.qml:92
-msgid "Refresh"
-msgstr ""
-
-#: qml-sfos/pages/DatabaseListPage.qml:103
-msgid "No databases"
-msgstr ""
-
-#: qml-sfos/pages/DatabaseListPage.qml:104
-msgid "Pull down to add a database."
-msgstr ""
-
-#: qml-sfos/pages/DatabaseListPage.qml:125
-msgid "Last modified: %1"
-msgstr ""
-
-#: qml-sfos/pages/DatabaseListPage.qml:144
-msgid "Deleting"
-msgstr ""
-
-#: qml-sfos/pages/OpenDatabasePage.qml:47
-msgid "Incorrect password or key file."
-msgstr ""
-
-#: qml-sfos/pages/OpenDatabasePage.qml:48
-msgid ""
-"Incorrect password, or this database needs a key file. Pull down to add one."
-msgstr ""
-
-#: qml-sfos/pages/OpenDatabasePage.qml:79 qml-sfos/pages/UnlockPage.qml:70
-#: qml-sfos/pages/UnlockPage.qml:77
-msgid "Error: %1"
-msgstr ""
-
-#: qml-sfos/pages/OpenDatabasePage.qml:93
-msgid "Remove Key File"
-msgstr ""
-
-#: qml-sfos/pages/OpenDatabasePage.qml:93
-msgid "Use Key File"
-msgstr ""
-
-#: qml-sfos/pages/SaveCodeDialog.qml:10
-msgid "Enter your password to save the changes to %1."
-msgstr ""
-
-#: qml-sfos/pages/SaveCodeDialog.qml:35
-msgid "The fingerprint or security code check did not complete."
-msgstr ""
-
-#: qml-sfos/pages/SaveCodeDialog.qml:52
-msgid "Incorrect password. Try again."
-msgstr ""
-
 #: qml-sfos/pages/UnlockPage.qml:59
 msgid "Authentication did not complete. Enter the password."
 msgstr ""
 
 #: qml-sfos/pages/UnlockPage.qml:64
 msgid "Authentication failed. Enter the password."
+msgstr ""
+
+#: qml-sfos/pages/UnlockPage.qml:70 qml-sfos/pages/UnlockPage.qml:77
+#: qml-sfos/pages/OpenDatabasePage.qml:79
+msgid "Error: %1"
 msgstr ""
 
 #: qml-sfos/pages/UnlockPage.qml:77
@@ -1274,66 +1356,6 @@ msgstr ""
 
 #: qml-sfos/pages/UnlockPage.qml:148
 msgid "Authenticate"
-msgstr ""
-
-#: qml-sfos/pages/EntryDetailsPage.qml:49
-msgid "Password (Entropy: %1 bits)"
-msgstr ""
-
-#: qml-sfos/pages/EntryDetailsPage.qml:98
-msgid "Unable to open attachment."
-msgstr ""
-
-#: qml-sfos/pages/EntryDetailsPage.qml:226
-msgid "Enter your password to restore %1."
-msgstr ""
-
-#: qml-sfos/pages/EntryDetailsPage.qml:355
-msgid "TOTP (valid for %1)"
-msgstr ""
-
-#: qml-sfos/pages/ViewAttachmentPage.qml:47
-msgid "Saved %1"
-msgstr ""
-
-#: qml-sfos/pages/ViewAttachmentPage.qml:63
-msgid "Export To"
-msgstr ""
-
-#: qml-sfos/pages/ViewAttachmentPage.qml:125
-msgid "Cannot preview this file type"
-msgstr ""
-
-#: qml-sfos/pages/ViewAttachmentPage.qml:126
-msgid "Pull down to export the attachment."
-msgstr ""
-
-#: qml-sfos/pages/EditEntryPage.qml:403
-msgid "Custom Fields"
-msgstr ""
-
-#: qml-sfos/pages/EditEntryPage.qml:434
-msgid "Delete Field"
-msgstr ""
-
-#: qml-sfos/pages/EditEntryPage.qml:445
-msgid "New Field"
-msgstr ""
-
-#: qml-sfos/pages/EditEntryPage.qml:447
-msgid "%1 (renamed from %2)"
-msgstr ""
-
-#: qml-sfos/pages/EditEntryPage.qml:518
-msgid "Read-Only Fields"
-msgstr ""
-
-#: qml-sfos/pages/ViewModePage.qml:36
-msgid "Current View"
-msgstr ""
-
-#: qml-sfos/pages/EntriesPage.qml:248
-msgid "No entries"
 msgstr ""
 
 #: qml-sfos/pages/SettingsPage.qml:30
@@ -1368,8 +1390,36 @@ msgid ""
 "after the app is minimized."
 msgstr ""
 
-#: qml-sfos/pages/EditOtpPage.qml:80
-msgid "Removing code"
+#: qml-sfos/pages/SaveCodeDialog.qml:10
+msgid "Enter your password to save the changes to %1."
+msgstr ""
+
+#: qml-sfos/pages/SaveCodeDialog.qml:35
+msgid "The fingerprint or security code check did not complete."
+msgstr ""
+
+#: qml-sfos/pages/SaveCodeDialog.qml:52
+msgid "Incorrect password. Try again."
+msgstr ""
+
+#: qml-sfos/pages/DatabaseListPage.qml:92
+msgid "Refresh"
+msgstr ""
+
+#: qml-sfos/pages/DatabaseListPage.qml:103
+msgid "No databases"
+msgstr ""
+
+#: qml-sfos/pages/DatabaseListPage.qml:104
+msgid "Pull down to add a database."
+msgstr ""
+
+#: qml-sfos/pages/DatabaseListPage.qml:125
+msgid "Last modified: %1"
+msgstr ""
+
+#: qml-sfos/pages/DatabaseListPage.qml:144
+msgid "Deleting"
 msgstr ""
 
 #: qml-sfos/pages/EditAttachmentsPage.qml:68
@@ -1385,6 +1435,30 @@ msgstr ""
 msgid "Pull down to add one"
 msgstr ""
 
+#: qml-sfos/pages/EditEntryPage.qml:420
+msgid "Custom Fields"
+msgstr ""
+
+#: qml-sfos/pages/EditEntryPage.qml:451
+msgid "Delete Field"
+msgstr ""
+
+#: qml-sfos/pages/EditEntryPage.qml:462
+msgid "New Field"
+msgstr ""
+
+#: qml-sfos/pages/EditEntryPage.qml:464
+msgid "%1 (renamed from %2)"
+msgstr ""
+
+#: qml-sfos/pages/EditEntryPage.qml:535
+msgid "Read-Only Fields"
+msgstr ""
+
+#: qml-sfos/pages/EditOtpPage.qml:80
+msgid "Removing code"
+msgstr ""
+
 #: qml-sfos/pages/EditUrlsPage.qml:61
 msgid "Move Up"
 msgstr ""
@@ -1393,20 +1467,90 @@ msgstr ""
 msgid "Move Down"
 msgstr ""
 
-#: qml-sfos/pages/DeleteEntryDialog.qml:22
+#: qml-sfos/pages/OpenDatabasePage.qml:47
+msgid "Incorrect password or key file."
+msgstr ""
+
+#: qml-sfos/pages/OpenDatabasePage.qml:48
+msgid ""
+"Incorrect password, or this database needs a key file. Pull down to add one."
+msgstr ""
+
+#: qml-sfos/pages/OpenDatabasePage.qml:93
+msgid "Remove Key File"
+msgstr ""
+
+#: qml-sfos/pages/OpenDatabasePage.qml:93
+msgid "Use Key File"
+msgstr ""
+
+#: qml-sfos/pages/ViewAttachmentPage.qml:47
+msgid "Saved %1"
+msgstr ""
+
+#: qml-sfos/pages/ViewAttachmentPage.qml:63
+msgid "Export To"
+msgstr ""
+
+#: qml-sfos/pages/ViewAttachmentPage.qml:125
+msgid "Cannot preview this file type"
+msgstr ""
+
+#: qml-sfos/pages/ViewAttachmentPage.qml:126
+msgid "Pull down to export the attachment."
+msgstr ""
+
+#: qml-sfos/pages/ViewModePage.qml:36
+msgid "Current View"
+msgstr ""
+
+#: qml-sfos/pages/DeleteEntryDialog.qml:23
 msgid "Enter your password to delete %1."
+msgstr ""
+
+#: qml-sfos/pages/EditGroupPage.qml:53
+msgid "Enter your password to save %1."
+msgstr ""
+
+#: qml-sfos/pages/EntriesPage.qml:278
+msgid "No entries"
+msgstr ""
+
+#: qml-sfos/pages/EntryDetailsPage.qml:49
+msgid "Password (Entropy: %1 bits)"
+msgstr ""
+
+#: qml-sfos/pages/EntryDetailsPage.qml:98
+msgid "Unable to open attachment."
+msgstr ""
+
+#: qml-sfos/pages/EntryDetailsPage.qml:226
+#: qml-sfos/pages/GroupDetailsPage.qml:24
+msgid "Enter your password to restore %1."
+msgstr ""
+
+#: qml-sfos/pages/EntryDetailsPage.qml:355
+msgid "TOTP (valid for %1)"
+msgstr ""
+
+#: qml-sfos/pages/MoveToGroupPage.qml:23
+msgid "Enter your password to move %1."
+msgstr ""
+
+#: qml-sfos/pages/MoveToGroupPage.qml:100
+msgid "%1 (current group)"
 msgstr ""
 
 #: qml-sfos/harbour-keepassrx.qml:147
 msgid "Clipboard cleared."
 msgstr ""
 
-#: qml-sfos/harbour-keepassrx.qml:271
+#: qml-sfos/harbour-keepassrx.qml:272
 msgid ""
 "Authentication failed too many times. Enter the full database password to "
 "open the database."
 msgstr ""
 
-#: qml-sfos/harbour-keepassrx.qml:296
+#: qml-sfos/harbour-keepassrx.qml:297
 msgid "Token '%1' copied. Valid for %2"
 msgstr ""

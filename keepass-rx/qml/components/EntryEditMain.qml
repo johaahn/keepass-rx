@@ -69,6 +69,7 @@ Column {
 
     EntryEditTags {
         width: parent.width
+        sideMargin: mainFields.sideMargin
         tagList: mainFields.editor.tagList
     }
 

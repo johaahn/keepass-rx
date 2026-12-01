@@ -261,6 +261,18 @@ Page {
                 onTriggered: editEntryPage.addField()
             },
             Action {
+                name: "Move"
+                text: i18n.tr("Move")
+                iconName: "retweet"
+                visible: !isNew
+                enabled: entry !== null && !keepassrx.saving
+                onTriggered: pageStack.addPageToNextColumn(
+                    editEntryPage,
+                    Qt.resolvedUrl("MoveToGroupPage.qml"),
+                    { itemUuid: entryUuid, itemTitle: deletion.entryTitle }
+                )
+            },
+            Action {
                 id: deleteAction
                 name: "Delete"
                 text: i18n.tr("Delete")
@@ -291,10 +303,10 @@ Page {
         }
 
         function onSavingChanged() {
-            if (keepassrx.saving) {
-                openSavingDialog();
-            } else {
+            if (!keepassrx.saving) {
                 closeSavingDialog();
+            } else if (saveRequested || deletion.requested) {
+                openSavingDialog();
             }
         }
 

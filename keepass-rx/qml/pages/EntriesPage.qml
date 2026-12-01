@@ -135,11 +135,47 @@ Page {
         id: regularHeader
         visible: !searchMode
         title: headerTitle()
-        contents: HeaderTitle {
-            title: regularHeader.title
-            subtitle: containerStack.containerNotes
-            iconSource: containerStack.isAtRoot ? "" : root.iconSource(containerStack.iconPath, containerStack.iconBuiltin)
-            textColor: headerTextColor()
+        contents: Item {
+            anchors.fill: parent
+
+            HeaderTitle {
+                anchors.rightMargin: newActionBar.visible ? newActionBar.width : 0
+                title: regularHeader.title
+                subtitle: containerStack.containerNotes
+                iconSource: containerStack.isAtRoot ? "" : root.iconSource(containerStack.iconPath, containerStack.iconBuiltin)
+                textColor: headerTextColor()
+            }
+
+            ActionBar {
+                id: newActionBar
+                anchors.top: parent.top
+                anchors.right: parent.right
+                height: parent.height
+                visible: keepassrx.canEdit && keepassrx.viewMode == 'All' && !containerInBin
+                numberOfSlots: 0
+                delegate: regularHeader.trailingActionBar.delegate
+                actions: [
+                    Action {
+                        name: "New Entry"
+                        text: i18n.tr("New Entry")
+                        iconName: "add"
+                        enabled: !root.entryEditor && !keepassrx.saving
+                        onTriggered: root.openNewEntry(keepassrx.newEntryUuid(), containerStack.containerUuid)
+                    },
+                    Action {
+                        name: "New Group"
+                        text: i18n.tr("New Group")
+                        iconName: "folder-symbolic"
+                        enabled: !keepassrx.saving
+                        onTriggered: root.openNewGroup(containerStack.containerUuid)
+                    }
+                ]
+
+                StyleHints {
+                    overflowIconName: "add"
+                    backgroundColor: "transparent"
+                }
+            }
         }
 
         StyleHints {
@@ -185,26 +221,8 @@ Page {
             }
         ]
 
-        trailingActionBar.numberOfSlots: 4
+        trailingActionBar.numberOfSlots: 3
         trailingActionBar.actions: [
-            Action {
-                name: "New Entry"
-                text: i18n.tr("New Entry")
-                iconName: "add"
-                visible: keepassrx.canEdit && keepassrx.viewMode == 'All' && !containerInBin
-                enabled: !root.entryEditor && !keepassrx.saving
-                onTriggered: root.openNewEntry(keepassrx.newEntryUuid(), containerStack.containerUuid)
-            },
-
-            Action {
-                name: "New Group"
-                text: i18n.tr("New Group")
-                iconName: "folder-symbolic"
-                visible: keepassrx.canEdit && keepassrx.viewMode == 'All' && !containerInBin
-                enabled: !keepassrx.saving
-                onTriggered: root.openNewGroup(containerStack.containerUuid)
-            },
-
             Action {
                 name: "View Mode"
                 // TRANSLATORS: Method of showing entries: by container or by template type.
@@ -446,6 +464,10 @@ Page {
         function onEntrySaved(entryUuid) {
             listRefreshPending = true;
             keepassrx.getSingleEntry(entryUuid);
+        }
+
+        function onEntryMoved() {
+            Qt.callLater(containerStack.refresh);
         }
 
         function onEntryRestored() {

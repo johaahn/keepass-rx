@@ -1,9 +1,11 @@
 import QtQuick 2.12
 import Lomiri.Components 1.3
+import Lomiri.Components.ListItems 1.3 as ListItems
 
 Column {
     id: tagsField
     property var tagList
+    property real sideMargin
 
     spacing: units.gu(1)
 
@@ -16,6 +18,22 @@ Column {
     function choose(tag) {
         tagList.choose(tag);
         tagInput.text = "";
+    }
+
+    function escaped(text) {
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    }
+
+    function highlightMatch(tag) {
+        const typed = tagInput.text.trim();
+        const start = tag.toLowerCase().indexOf(typed.toLowerCase());
+        if (typed === "" || start === -1) {
+            return escaped(tag);
+        }
+        const end = start + typed.length;
+        return escaped(tag.slice(0, start))
+            + "<font color=\"" + theme.palette.normal.activity + "\">" + escaped(tag.slice(start, end)) + "</font>"
+            + escaped(tag.slice(end));
     }
 
     Label {
@@ -37,9 +55,9 @@ Column {
         Keys.onEnterPressed: tagsField.commit()
     }
 
-    Flow {
-        width: parent.width
-        spacing: units.gu(1)
+    Column {
+        x: -tagsField.sideMargin
+        width: tagsField.width + 2 * tagsField.sideMargin
         visible: tagInput.activeFocus && tagsField.tagList.suggestions.length > 0
 
         Repeater {
@@ -47,27 +65,27 @@ Column {
 
             AbstractButton {
                 id: suggestion
-                width: Math.min(suggestionLabel.implicitWidth + units.gu(3), tagsField.width)
-                height: units.gu(4)
+                width: parent.width
+                height: suggestionLayout.height
                 activeFocusOnPress: false
                 onClicked: tagsField.choose(modelData)
 
-                LomiriShape {
+                Rectangle {
                     anchors.fill: parent
-                    radius: "medium"
-                    aspect: LomiriShape.Flat
-                    backgroundColor: suggestion.pressed ? theme.palette.highlighted.foreground : theme.palette.normal.foreground
+                    color: suggestion.pressed ? theme.palette.highlighted.foreground : theme.palette.normal.foreground
                 }
 
-                Label {
-                    id: suggestionLabel
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.margins: units.gu(1.5)
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: modelData
-                    elide: Text.ElideRight
-                    color: theme.palette.normal.foregroundText
+                ListItemLayout {
+                    id: suggestionLayout
+                    padding.top: units.gu(1)
+                    padding.bottom: units.gu(1)
+                    title.text: tagsField.highlightMatch(modelData)
+                    title.textFormat: Text.StyledText
+                    title.color: theme.palette.normal.foregroundText
+                }
+
+                ListItems.ThinDivider {
+                    anchors.bottom: parent.bottom
                 }
             }
         }
@@ -103,7 +121,7 @@ Column {
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData
                     elide: Text.ElideRight
-                    color: theme.palette.normal.backgroundText
+                    color: theme.palette.normal.baseText
                 }
 
                 Icon {
@@ -114,7 +132,7 @@ Column {
                     width: units.gu(1.5)
                     height: width
                     name: "close"
-                    color: theme.palette.normal.backgroundText
+                    color: theme.palette.normal.baseText
                 }
             }
         }
